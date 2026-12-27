@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FIT Replay Studio — HD Telemetry Map & Video Exporter</title>
+  <!-- Tailwind CSS for Studio UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font for Crisp UI & Canvas Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #f97316;
+      border: 2px solid #fff;
+      margin-top: -5px;
+      box-shadow: 0 0 10px rgba(249, 115, 22, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-orange-500/30 selection:text-orange-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">FIT Replay Studio</h1>
+          <p class="text-[11px] text-slate-400 font-medium">Garmin / Strava .FIT Telemetry & HD Reels Exporter</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="headerStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          Demo Loaded
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- LEFT: HD Canvas Preview & Playback Controls -->
+    <section class="lg:col-span-7 xl:col-span-7 flex flex-col items-center gap-4">
+      <!-- Canvas Stage -->
+      <div class="w-full flex justify-center items-center bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3 sm:p-5 shadow-2xl relative overflow-hidden">
+        <div class="relative flex items-center justify-center w-full" style="max-height: 74vh;">
+          <canvas id="studioCanvas" width="1080" height="1920"
+            class="rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.75)] border border-slate-700/50 bg-slate-950 max-w-full max-h-[72vh] w-auto h-auto object-contain">
+          </canvas>
+
+          <!-- Recording Overlay Indicator (DOM only, NOT captured on canvas) -->
+          <div id="recordingOverlay" class="hidden absolute top-4 left-1/2 -translate-x-1/2 bg-red-600/95 text-white px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase flex items-center gap-2 shadow-lg backdrop-blur-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+            <span id="recordingOverlayText">MEREKAM VIDEO HD... 0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback Controls Card -->
+      <div class="w-full bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <!-- Timeline Scrubber -->
+        <div class="flex items-center gap-3">
+          <span id="uiCurrentTime" class="text-xs font-mono font-bold text-orange-400 w-12 text-right">00:00</span>
+          <input id="timelineSlider" type="range" min="0" max="1000" value="0" class="flex-1" />
+          <span id="uiTotalTime" class="text-xs font-mono font-semibold text-slate-400 w-12">00:00</span>
+        </div>
+
+        <!-- Transport & Speed Row -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <!-- Play / Pause / Restart -->
+          <div class="flex items-center gap-2">
+            <button id="btnPlayPause" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold text-sm flex items-center gap-2 transition shadow-lg shadow-orange-500/20">
+              <svg id="iconPlay" class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="iconPause" class="w-4 h-4 fill-current hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <span id="textPlayPause">Play</span>
+            </button>
+            <button id="btnRestart" title="Ulang dari awal" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Speed Presets -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-semibold text-slate-400 uppercase mr-1">Speed:</span>
+            <button data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">1x</button>
+            <button data-speed="5" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">5x</button>
+            <button data-speed="10" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">10x</button>
+            <button data-speed="25" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">25x</button>
+            <button data-speed="50" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white shadow transition">50x</button>
+            <button data-speed="100" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">100x</button>
+          </div>
+        </div>
+
+        <!-- Reels Auto-Fit Duration Row -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+          <span class="text-[11px] text-slate-400 font-medium">Auto-fit durasi video Reels/Shorts:</span>
+          <div class="flex items-center gap-1.5">
+            <button data-fit="15" class="fit-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-sky-400 border border-slate-700/80 transition">Fit 15s</button>
+            <button data-fit="30" class="fit-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-sky-400 border border-slate-700/80 transition">Fit 30s</button>
+            <button data-fit="60" class="fit-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-sky-400 border border-slate-700/80 transition">Fit 60s</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Studio Controls Sidebar -->
+    <aside class="lg:col-span-5 xl:col-span-5 space-y-4">
+
+      <!-- 1. File Upload Card -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+            1. Muat File Aktivitas
+          </h2>
+          <button id="btnLoadDemo" class="text-xs font-semibold text-orange-400 hover:text-orange-300 underline underline-offset-2 transition">
+            Muat Demo Jakarta
+          </button>
+        </div>
+
+        <!-- Drag & Drop Zone -->
+        <label id="dropZone" for="fileInput"
+          class="flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-700 hover:border-orange-500/70 rounded-xl bg-slate-950/60 hover:bg-slate-900/80 cursor-pointer transition group text-center">
+          <svg class="w-8 h-8 text-slate-400 group-hover:text-orange-400 mb-2 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+          <p class="text-sm font-semibold text-slate-200">Klik atau tarik file <span class="text-orange-400">.FIT</span> ke sini</p>
+          <p class="text-xs text-slate-500 mt-0.5">Mendukung Garmin/Strava .FIT (biner), .GPX, & .TCX</p>
+          <input id="fileInput" type="file" accept=".fit,.gpx,.tcx" class="hidden" />
+        </label>
+
+        <!-- Parsed File Stats -->
+        <div id="fileStatsBox" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
+          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">Titik GPS</div>
+            <div id="statPoints" class="text-xs font-bold text-white mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">Jarak</div>
+            <div id="statDist" class="text-xs font-bold text-orange-400 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">HR Data</div>
+            <div id="statHR" class="text-xs font-bold text-emerald-400 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">Elevasi</div>
+            <div id="statElev" class="text-xs font-bold text-sky-400 mt-0.5">-</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Customization Card -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+          2. Kustomisasi Tampilan & Peta
+        </h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Judul Aktivitas</label>
+            <input id="inputTitle" type="text" value="Jakarta - Recovery"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Tipe</label>
+            <select id="selectSport"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
+              <option value="RUN">RUN</option>
+              <option value="RIDE">RIDE</option>
+              <option value="WALK">WALK</option>
+              <option value="HIKE">HIKE</option>
+              <option value="TRAIL">TRAIL</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Gaya Peta</label>
+            <select id="selectMapStyle"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
+              <option value="voyager">CartoDB Voyager (Default)</option>
+              <option value="positron">CartoDB Positron Light</option>
+              <option value="dark">CartoDB Dark Matter</option>
+              <option value="osm">OpenStreetMap Standard</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Mode Kamera</label>
+            <select id="selectCameraMode"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
+              <option value="overview">Overview (Seluruh Rute)</option>
+              <option value="follow">Follow Runner (Zoom Dinamis)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Export Video HD Card -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          3. Ekspor Video HD
+        </h2>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Resolusi</label>
+            <select id="selectResolution"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
+              <option value="1080x1920">1080×1920 (Full HD 9:16)</option>
+              <option value="720x1280">720×1280 (HD 9:16)</option>
+              <option value="1080x1080">1080×1080 (Square 1:1)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Frame Rate</label>
+            <select id="selectFPS"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
+              <option value="30">30 FPS (Stabil)</option>
+              <option value="60">60 FPS (Ultra Halus)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Export Action Buttons -->
+        <div class="pt-1 flex flex-col gap-2">
+          <button id="btnExportVideo"
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            <span>Ekspor Video HD Sekarang</span>
+          </button>
+
+          <!-- Progress & Cancel (visible during export) -->
+          <div id="exportProgressContainer" class="hidden space-y-2 bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between text-xs">
+              <span id="exportStatusText" class="font-semibold text-orange-400">Menyiapkan peta...</span>
+              <span id="exportPercentText" class="font-mono font-bold text-white">0%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="exportProgressBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <button id="btnCancelExport" class="w-full py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-bold border border-red-500/30 transition">
+              Batalkan Ekspor
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          Video direkam langsung dari HD Canvas (10 Mbps) dengan format <code class="text-slate-300">.mp4</code> atau <code class="text-slate-300">.webm</code> otomatis sesuai dukungan browser Anda.
+        </p>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script>
+    /*************************************************************************
+     * FIT REPLAY STUDIO — CORE ENGINE
+     * 100% Pure JavaScript: Native .FIT Binary Parser, GPX/TCX Parser,
+     * Web Mercator Tile Engine, High-Res Canvas HUD Renderer, & Video Exporter
+     *************************************************************************/
+
+    // =========================================================================
+    // 1. GLOBAL STATE & CONFIGURATION
+    // =========================================================================
+    const MAP_STYLES = {
+      voyager: {
+        name: 'CartoDB Voyager',
+        url: (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}@2x.png`,
+        bg: '#e5e7eb',
+        grid: 'rgba(148,163,184,0.25)',
+        attr: 'Map data © OpenStreetMap & CARTO'
+      },
+      positron: {
+        name: 'CartoDB Positron',
+        url: (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/light_all/${z}/${x}/${y}@2x.png`,
+        bg: '#f1f5f9',
+        grid: 'rgba(148,163,184,0.2)',
+        attr: 'Map data © OpenStreetMap & CARTO'
+      },
+      dark: {
+        name: 'CartoDB Dark Matter',
+        url: (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/dark_all/${z}/${x}/${y}@2x.png`,
+        bg: '#0f172a',
+        grid: 'rgba(51,65,85,0.4)',
+        attr: 'Map data © OpenStreetMap & CARTO'
+      },
+      osm: {
+        name: 'OpenStreetMap',
+        url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+        bg: '#e5e7eb',
+        grid: 'rgba(148,163,184,0.25)',
+        attr: 'Map data © OpenStreetMap contributors'
+      }
+    };
+
+    const state = {
+      activity: null,          // Processed activity object
+      isPlaying: false,
+      currentTime: 0,          // Current elapsed seconds in activity
+      speedMultiplier: 50,     // Playback speed (e.g., 50x)
+      mapStyle: 'voyager',
+      cameraMode: 'overview',  // 'overview' | 'follow'
+      title: 'Jakarta - Recovery',
+      sport: 'RUN',
+      width: 1080,
+      height: 1920,
+      lastFrameTs: 0,
+      isExporting: false,
+      mediaRecorder: null,
+      recordedChunks: []
+    };
+
+    const tileCache = new Map(); // key: `${style}_${z}_${x}_${y}` -> HTMLImageElement | 'loading' | 'error'
+
+    // DOM Elements
+    const canvas = document.getElementById('studioCanvas');
+    const ctx = canvas.getContext('2d');
+    const timelineSlider = document.getElementById('timelineSlider');
+    const uiCurrentTime = document.getElementById('uiCurrentTime');
+    const uiTotalTime = document.getElementById('uiTotalTime');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const iconPlay = document.getElementById('iconPlay');
+    const iconPause = document.getElementById('iconPause');
+    const textPlayPause = document.getElementById('textPlayPause');
+
+    // =========================================================================
+    // 2. TOAST NOTIFICATION SYSTEM (No alert() / confirm())
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 border-slate-700 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-red-950/95 border-red-500/40 text-red-200',
+        warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 4000);
+    }
+
+    // =========================================================================
+    // 3. PURE JAVASCRIPT NATIVE .FIT BINARY PARSER
+    // =========================================================================
+    const FIT_EPOCH_OFFSET = 631065600; // Seconds between 1970-01-01 and 1989-12-31
+    const SEMICIRCLES_TO_DEG = 180 / 2147483648;
+
+    const FIT_SPORT_MAP = {
+      0: 'WORKOUT', 1: 'RUN', 2: 'RIDE', 5: 'SWIM', 11: 'WALK', 17: 'HIKE'
+    };
+
+    function readFitFieldValue(view, offset, size, baseType, littleEndian) {
+      const baseNum = baseType & 0x1F;
+      try {
+        switch (baseNum) {
+          case 0: // enum
+          case 2: // uint8
+          case 10: // uint8z
+            return view.getUint8(offset);
+          case 1: // sint8
+            return view.getInt8(offset);
+          case 3: // sint16
+            return size >= 2 ? view.getInt16(offset, littleEndian) : null;
+          case 4: // uint16
+          case 11: // uint16z
+            return size >= 2 ? view.getUint16(offset, littleEndian) : null;
+          case 5: // sint32
+            return size >= 4 ? view.getInt32(offset, littleEndian) : null;
+          case 6: // uint32
+          case 12: // uint32z
+            return size >= 4 ? view.getUint32(offset, littleEndian) : null;
+          case 8: // float32
+            return size >= 4 ? view.getFloat32(offset, littleEndian) : null;
+          case 9: // float64
+            return size >= 8 ? view.getFloat64(offset, littleEndian) : null;
+          default:
+            return null;
+        }
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function parseFIT(arrayBuffer) {
+      const view = new DataView(arrayBuffer);
+      if (arrayBuffer.byteLength < 14) {
+        throw new Error('File terlalu kecil untuk menjadi file .FIT yang valid.');
+      }
+
+      const headerSize = view.getUint8(0);
+      if (headerSize < 12) throw new Error('Header .FIT tidak valid.');
+
+      // Validate ".FIT" ASCII signature at bytes 8..11
+      const sig = String.fromCharCode(
+        view.getUint8(8), view.getUint8(9), view.getUint8(10), view.getUint8(11)
+      );
+      if (sig !== '.FIT') {
+        throw new Error('Signature .FIT tidak ditemukan. Pastikan ini file Garmin/Strava .FIT asli.');
+      }
+
+      const dataSize = view.getUint32(4, true);
+      const dataEnd = Math.min(headerSize + dataSize, arrayBuffer.byteLength);
+
+      const localDefs = {};
+      const records = [];
+      let session = {};
+      let lastTimestamp = 0;
+      let offset = headerSize;
+
+      while (offset < dataEnd) {
+        const header = view.getUint8(offset++);
+
+        // 1. Compressed Timestamp Header Message (bit 7 == 1)
+        if ((header & 0x80) !== 0) {
+          const localMsgType = (header >> 5) & 0x03;
+          const timeOffset = header & 0x1F;
+          const def = localDefs[localMsgType];
+          if (!def) break;
+
+          // Update rolling timestamp
+          const prevLow = lastTimestamp & 0x1F;
+          if (timeOffset >= prevLow) {
+            lastTimestamp = (lastTimestamp & ~0x1F) + timeOffset;
+          } else {
+            lastTimestamp = (lastTimestamp & ~0x1F) + 32 + timeOffset;
+          }
+
+          const msgObj = { _timestamp: lastTimestamp };
+          for (const f of def.fields) {
+            if (offset + f.size > dataEnd) break;
+            msgObj[f.num] = readFitFieldValue(view, offset, f.size, f.baseType, def.littleEndian);
+            offset += f.size;
+          }
+          // Skip developer data fields
+          offset += def.devDataSize;
+
+          if (def.globalMsgNum === 20) records.push(msgObj);
+          else if (def.globalMsgNum === 18) session = { ...session, ...msgObj };
+          continue;
+        }
+
+        // 2. Definition Message (bit 6 == 1)
+        if ((header & 0x40) !== 0) {
+          const localMsgType = header & 0x0F;
+          const hasDevData = (header & 0x20) !== 0;
+
+          offset += 1; // reserved
+          const arch = view.getUint8(offset++);
+          const littleEndian = arch === 0;
+          const globalMsgNum = view.getUint16(offset, littleEndian);
+          offset += 2;
+          const numFields = view.getUint8(offset++);
+
+          const fields = [];
+          for (let i = 0; i < numFields; i++) {
+            const num = view.getUint8(offset++);
+            const size = view.getUint8(offset++);
+            const baseType = view.getUint8(offset++);
+            fields.push({ num, size, baseType });
+          }
+
+          let devDataSize = 0;
+          if (hasDevData) {
+            const numDevFields = view.getUint8(offset++);
+            for (let i = 0; i < numDevFields; i++) {
+              offset += 1; // field_number
+              const devSize = view.getUint8(offset++);
+              offset += 1; // developer_data_index
+              devDataSize += devSize;
+            }
+          }
+
+          localDefs[localMsgType] = { globalMsgNum, littleEndian, fields, devDataSize };
+          continue;
+        }
+
+        // 3. Normal Data Message
+        const localMsgType = header & 0x0F;
+        const def = localDefs[localMsgType];
+        if (!def) break;
+
+        const msgObj = {};
+        for (const f of def.fields) {
+          if (offset + f.size > dataEnd) break;
+          msgObj[f.num] = readFitFieldValue(view, offset, f.size, f.baseType, def.littleEndian);
+          offset += f.size;
+        }
+        // Accurately skip developer data bytes
+        offset += def.devDataSize;
+
+        if (msgObj[253] != null && msgObj[253] !== 0xFFFFFFFF) {
+          lastTimestamp = msgObj[253];
+        }
+
+        if (def.globalMsgNum === 20) {
+          records.push(msgObj);
+        } else if (def.globalMsgNum === 18) {
+          session = { ...session, ...msgObj };
+        }
+      }
+
+      // Convert raw FIT records into standardized trackpoints
+      const rawPoints = [];
+      for (const r of records) {
+        const latRaw = r[0];
+        const lonRaw = r[1];
+        if (latRaw == null || lonRaw == null || latRaw === 0x7FFFFFFF || lonRaw === 0x7FFFFFFF) continue;
+
+        const lat = latRaw * SEMICIRCLES_TO_DEG;
+        const lon = lonRaw * SEMICIRCLES_TO_DEG;
+        if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) continue;
+
+        const tsRaw = r[253] ?? r._timestamp;
+        const timestamp = tsRaw ? (tsRaw + FIT_EPOCH_OFFSET) * 1000 : null;
+
+        // Prefer enhanced_altitude (78), fallback to altitude (2)
+        let alt = null;
+        if (r[78] != null && r[78] !== 0xFFFFFFFF) alt = r[78] / 5 - 500;
+        else if (r[2] != null && r[2] !== 0xFFFF) alt = r[2] / 5 - 500;
+
+        // Prefer enhanced_speed (73), fallback to speed (6)
+        let speed = null;
+        if (r[73] != null && r[73] !== 0xFFFFFFFF) speed = r[73] / 1000;
+        else if (r[6] != null && r[6] !== 0xFFFF) speed = r[6] / 1000;
+
+        const hr = (r[3] != null && r[3] !== 255 && r[3] > 20) ? r[3] : null;
+        const dist = (r[5] != null && r[5] !== 0xFFFFFFFF) ? r[5] / 100 : null;
+
+        rawPoints.push({ lat, lon, timestamp, alt, hr, speed, dist });
+      }
+
+      if (rawPoints.length < 2) {
+        throw new Error('Tidak ditemukan data koordinat GPS yang cukup di dalam file .FIT.');
+      }
+
+      const sportEnum = session[5];
+      const sport = FIT_SPORT_MAP[sportEnum] || 'RUN';
+      const totalCalories = (session[11] != null && session[11] !== 0xFFFF) ? session[11] : null;
+
+      return {
+        rawPoints,
+        sport,
+        totalCalories,
+        sourceName: 'FIT Activity'
+      };
+    }
+
+    // =========================================================================
+    // 4. GPX & TCX XML PARSERS (FALLBACKS)
+    // =========================================================================
+    function parseGPX(xmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'application/xml');
+      const trkpts = Array.from(doc.getElementsByTagName('trkpt'));
+      if (trkpts.length < 2) throw new Error('File GPX tidak memiliki cukup titik <trkpt>.');
+
+      const nameEl = doc.querySelector('trk > name') || doc.querySelector('metadata > name');
+      const rawPoints = [];
+
+      for (const pt of trkpts) {
+        const lat = parseFloat(pt.getAttribute('lat'));
+        const lon = parseFloat(pt.getAttribute('lon'));
+        if (isNaN(lat) || isNaN(lon)) continue;
+
+        const eleEl = pt.getElementsByTagName('ele')[0];
+        const timeEl = pt.getElementsByTagName('time')[0];
+        // Support Garmin gpxtpx:hr or plain hr
+        const hrEl = pt.getElementsByTagNameNS('*', 'hr')[0] || pt.getElementsByTagName('hr')[0];
+
+        rawPoints.push({
+          lat,
+          lon,
+          alt: eleEl ? parseFloat(eleEl.textContent) : null,
+          timestamp: timeEl ? Date.parse(timeEl.textContent) : null,
+          hr: hrEl ? parseInt(hrEl.textContent, 10) : null,
+          speed: null,
+          dist: null
+        });
+      }
+
+      return {
+        rawPoints,
+        sport: 'RUN',
+        totalCalories: null,
+        sourceName: nameEl ? nameEl.textContent.trim() : 'GPX Activity'
+      };
+    }
+
+    function parseTCX(xmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'application/xml');
+      const tps = Array.from(doc.getElementsByTagName('Trackpoint'));
+      if (tps.length < 2) throw new Error('File TCX tidak memiliki cukup <Trackpoint>.');
+
+      const rawPoints = [];
+      for (const tp of tps) {
+        const pos = tp.getElementsByTagName('Position')[0];
+        if (!pos) continue;
+        const lat = parseFloat(pos.getElementsByTagName('LatitudeDegrees')[0]?.textContent);
+        const lon = parseFloat(pos.getElementsByTagName('LongitudeDegrees')[0]?.textContent);
+        if (isNaN(lat) || isNaN(lon)) continue;
+
+        const timeEl = tp.getElementsByTagName('Time')[0];
+        const altEl = tp.getElementsByTagName('AltitudeMeters')[0];
+        const distEl = tp.getElementsByTagName('DistanceMeters')[0];
+        const hrEl = tp.getElementsByTagName('HeartRateBpm')[0]?.getElementsByTagName('Value')[0];
+
+        rawPoints.push({
+          lat,
+          lon,
+          alt: altEl ? parseFloat(altEl.textContent) : null,
+          timestamp: timeEl ? Date.parse(timeEl.textContent) : null,
+          hr: hrEl ? parseInt(hrEl.textContent, 10) : null,
+          speed: null,
+          dist: distEl ? parseFloat(distEl.textContent) : null
+        });
+      }
+
+      if (rawPoints.length < 2) throw new Error('Tidak ada koordinat GPS valid di file TCX.');
+      return { rawPoints, sport: 'RUN', totalCalories: null, sourceName: 'TCX Activity' };
+    }
+
+    // =========================================================================
+    // 5. ACTIVITY DATA PROCESSOR & TELEMETRY CALCULATOR
+    // =========================================================================
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function computeBearing(lat1, lon1, lat2, lon2) {
+      const φ1 = lat1 * Math.PI / 180;
+      const φ2 = lat2 * Math.PI / 180;
+      const Δλ = (lon2 - lon1) * Math.PI / 180;
+      const y = Math.sin(Δλ) * Math.cos(φ2);
+      const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+      return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    }
+
+    function processActivityData(parsed) {
+      const pts = parsed.rawPoints;
+      const startTimeMs = pts[0].timestamp || Date.now();
+      const processed = [];
+
+      let cumDist = 0;
+      let hasHR = false;
+      let hasAlt = false;
+      let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const prev = i > 0 ? pts[i - 1] : p;
+
+        // Time in seconds from start
+        let t = p.timestamp != null ? (p.timestamp - startTimeMs) / 1000 : i;
+        if (i > 0 && t <= processed[i - 1].t) t = processed[i - 1].t + 0.5;
+
+        // Distance
+        const stepDist = i > 0 ? haversineMeters(prev.lat, prev.lon, p.lat, p.lon) : 0;
+        if (p.dist != null && p.dist >= cumDist) {
+          cumDist = p.dist;
+        } else {
+          cumDist += stepDist;
+        }
+
+        if (p.hr != null) hasHR = true;
+        if (p.alt != null) hasAlt = true;
+
+        minLat = Math.min(minLat, p.lat);
+        maxLat = Math.max(maxLat, p.lat);
+        minLon = Math.min(minLon, p.lon);
+        maxLon = Math.max(maxLon, p.lon);
+
+        processed.push({
+          lat: p.lat,
+          lon: p.lon,
+          t,
+          dist: cumDist,
+          alt: p.alt,
+          hr: p.hr,
+          rawSpeed: p.speed,
+          speed: 0,
+          bearing: 0,
+          grade: 0,
+          gain: 0
+        });
+      }
+
+      // Fill missing altitude / HR smoothly
+      let lastAlt = processed.find(p => p.alt != null)?.alt ?? 15;
+      let lastHR = processed.find(p => p.hr != null)?.hr ?? 140;
+      for (const p of processed) {
+        if (p.alt == null) p.alt = lastAlt;
+        else lastAlt = p.alt;
+        if (p.hr == null) p.hr = hasHR ? lastHR : null;
+        else lastHR = p.hr;
+      }
+
+      // Compute smoothed speed, bearing, grade, and elevation gain
+      let totalGain = 0;
+      let minAlt = Infinity, maxAlt = -Infinity;
+      let hrSum = 0, hrCount = 0, maxHR = 0;
+
+      for (let i = 0; i < processed.length; i++) {
+        const p = processed[i];
+        minAlt = Math.min(minAlt, p.alt);
+        maxAlt = Math.max(maxAlt, p.alt);
+
+        if (p.hr != null) {
+          hrSum += p.hr;
+          hrCount++;
+          if (p.hr > maxHR) maxHR = p.hr;
+        }
+
+        // Rolling window for smooth speed & bearing
+        const wBack = Math.max(0, i - 3);
+        const wFwd = Math.min(processed.length - 1, i + 3);
+        const dt = processed[wFwd].t - processed[wBack].t;
+        const dd = processed[wFwd].dist - processed[wBack].dist;
+
+        if (p.rawSpeed != null && p.rawSpeed > 0.2) {
+          p.speed = p.rawSpeed;
+        } else {
+          p.speed = dt > 0 ? dd / dt : 0;
+        }
+
+        // Bearing
+        const bPrev = processed[Math.max(0, i - 1)];
+        const bNext = processed[Math.min(processed.length - 1, i + 2)];
+        if (bPrev.lat !== bNext.lat || bPrev.lon !== bNext.lon) {
+          p.bearing = computeBearing(bPrev.lat, bPrev.lon, bNext.lat, bNext.lon);
+        } else if (i > 0) {
+          p.bearing = processed[i - 1].bearing;
+        }
+
+        // Elevation gain & grade
+        if (i > 0) {
+          const dAlt = p.alt - processed[i - 1].alt;
+          if (dAlt > 0.25) totalGain += dAlt;
+        }
+        p.gain = totalGain;
+
+        const gBack = Math.max(0, i - 5);
+        const gDist = p.dist - processed[gBack].dist;
+        const gAlt = p.alt - processed[gBack].alt;
+        p.grade = gDist > 10 ? Math.max(-25, Math.min(25, (gAlt / gDist) * 100)) : 0;
+      }
+
+      const totalTime = processed[processed.length - 1].t;
+      const totalDist = processed[processed.length - 1].dist;
+      const avgSpeed = totalTime > 0 ? totalDist / totalTime : 2.5;
+      const avgHR = hrCount > 0 ? Math.round(hrSum / hrCount) : null;
+      const totalCalories = parsed.totalCalories || Math.round((totalDist / 1000) * 65);
+
+      // Find exact 1 km split markers
+      const kmMarkers = [];
+      let nextKm = 1000;
+      for (let i = 1; i < processed.length; i++) {
+        while (processed[i].dist >= nextKm) {
+          const p0 = processed[i - 1];
+          const p1 = processed[i];
+          const frac = (p1.dist - p0.dist) > 0 ? (nextKm - p0.dist) / (p1.dist - p0.dist) : 0;
+          kmMarkers.push({
+            km: nextKm / 1000,
+            lat: p0.lat + (p1.lat - p0.lat) * frac,
+            lon: p0.lon + (p1.lon - p0.lon) * frac,
+            dist: nextKm
+          });
+          nextKm += 1000;
+        }
+      }
+
+      // Speed range for pace color mapping (fast vs slow around avgSpeed)
+      const fastSpeed = avgSpeed * 1.25;
+      const slowSpeed = avgSpeed * 0.75;
+
+      return {
+        points: processed,
+        startTimeMs,
+        totalTime,
+        totalDist,
+        avgSpeed,
+        fastSpeed,
+        slowSpeed,
+        hasHR,
+        hasAlt,
+        avgHR,
+        maxHR: maxHR || null,
+        minAlt,
+        maxAlt,
+        totalGain: Math.round(totalGain),
+        totalCalories,
+        kmMarkers,
+        bounds: { minLat, maxLat, minLon, maxLon },
+        sport: parsed.sport || 'RUN'
+      };
+    }
+
+    // =========================================================================
+    // 6. BUILT-IN REALISTIC DEMO ACTIVITY ("Jakarta - Recovery", 5.28 km)
+    // =========================================================================
+    function createJakartaDemoActivity() {
+      // Realistic waypoints around Setiabudi / Kuningan / Epicentrum Jakarta
+      const waypoints = [
+        [-6.2088, 106.8295], [-6.2115, 106.8298], [-6.2145, 106.8300],
+        [-6.2175, 106.8304], [-6.2202, 106.8312], [-6.2230, 106.8322],
+        [-6.2255, 106.8332], [-6.2268, 106.8355], [-6.2262, 106.8382],
+        [-6.2235, 106.8390], [-6.2208, 106.8385], [-6.2192, 106.8362],
+        [-6.2178, 106.8355], [-6.2152, 106.8365], [-6.2135, 106.8352],
+        [-6.2112, 106.8330], [-6.2088, 106.8295]
+      ];
+
+      const rawPoints = [];
+      const totalSamples = 420; // ~5 seconds per sample -> ~34:09 total
+      const startTimeMs = new Date('2026-12-26T09:03:00+07:00').getTime();
+
+      // Interpolate smooth loop
+      for (let i = 0; i <= totalSamples; i++) {
+        const u = (i / totalSamples) * (waypoints.length - 1);
+        const idx = Math.min(Math.floor(u), waypoints.length - 2);
+        const f = u - idx;
+        const p0 = waypoints[idx];
+        const p1 = waypoints[idx + 1];
+
+        // Add slight organic curve
+        const lat = p0[0] + (p1[0] - p0[0]) * f + Math.sin(i * 0.15) * 0.00008;
+        const lon = p0[1] + (p1[1] - p0[1]) * f + Math.cos(i * 0.12) * 0.00008;
+
+        const tSec = (i / totalSamples) * 2049; // 34:09
+        const paceWave = Math.sin(i * 0.05) * 0.45 + Math.cos(i * 0.11) * 0.25;
+        const speed = 2.58 + paceWave; // m/s (~5:20 to 7:00 /km)
+        const hr = Math.round(132 + (i / totalSamples) * 18 + Math.sin(i * 0.06) * 11);
+        const alt = 14.5 + Math.sin(i * 0.04) * 5.2 + Math.cos(i * 0.09) * 3.1 + (i > 100 && i < 200 ? 3.5 : 0);
+
+        rawPoints.push({
+          lat,
+          lon,
+          timestamp: startTimeMs + tSec * 1000,
+          alt: Math.max(10.4, Math.min(24.6, alt)),
+          hr: Math.max(122, Math.min(163, hr)),
+          speed,
+          dist: null
+        });
+      }
+
+      return processActivityData({
+        rawPoints,
+        sport: 'RUN',
+        totalCalories: 343,
+        sourceName: 'Jakarta - Recovery'
+      });
+    }
+
+    // =========================================================================
+    // 7. WEB MERCATOR SLIPPY-MAP TILE ENGINE
+    // =========================================================================
+    function latLonToWorld(lat, lon, zoom) {
+      const scale = 256 * Math.pow(2, zoom);
+      const x = ((lon + 180) / 360) * scale;
+      const sinLat = Math.sin(lat * Math.PI / 180);
+      const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+      return { x, y };
+    }
+
+    function getMapViewport(activity, currentPt, w, h, s) {
+      // Safe map window between Top Pills and Bottom HUD
+      const mapTop = 270 * s;
+      const mapBottom = h - 555 * s;
+      const mapCenterY = (mapTop + mapBottom) / 2;
+      const mapCenterX = w / 2;
+      const availW = w - 120 * s;
+      const availH = Math.max(200 * s, mapBottom - mapTop - 100 * s);
+
+      if (state.cameraMode === 'follow' && currentPt) {
+        const zoom = 16;
+        const centerWorld = latLonToWorld(currentPt.lat, currentPt.lon, zoom);
+        return { zoom, centerWorld, mapCenterX, mapCenterY };
+      }
+
+      // Overview mode: fit route bounding box
+      const b = activity.bounds;
+      const midLat = (b.minLat + b.maxLat) / 2;
+      const midLon = (b.minLon + b.maxLon) / 2;
+
+      let bestZoom = 14;
+      for (let z = 17; z >= 10; z--) {
+        const tl = latLonToWorld(b.maxLat, b.minLon, z);
+        const br = latLonToWorld(b.minLat, b.maxLon, z);
+        const spanW = Math.abs(br.x - tl.x);
+        const spanH = Math.abs(br.y - tl.y);
+        if (spanW <= availW && spanH <= availH) {
+          bestZoom = z;
+          break;
+        }
+      }
+
+      const centerWorld = latLonToWorld(midLat, midLon, bestZoom);
+      return { zoom: bestZoom, centerWorld, mapCenterX, mapCenterY };
+    }
+
+    function getTileImage(styleKey, z, x, y) {
+      const maxTile = Math.pow(2, z);
+      const wrappedX = ((x % maxTile) + maxTile) % maxTile;
+      if (y < 0 || y >= maxTile) return null;
+
+      const key = `${styleKey}_${z}_${wrappedX}_${y}`;
+      const cached = tileCache.get(key);
+      if (cached) return cached;
+
+      tileCache.set(key, 'loading');
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        tileCache.set(key, img);
+        if (!state.isPlaying && !state.isExporting) renderFrame();
+      };
+      img.onerror = () => {
+        tileCache.set(key, 'error');
+      };
+      img.src = MAP_STYLES[styleKey].url(z, wrappedX, y);
+      return 'loading';
+    }
+
+    function preloadVisibleTiles() {
+      return new Promise((resolve) => {
+        if (!state.activity) return resolve();
+        const s = state.width / 1080;
+        const vp = getMapViewport(state.activity, state.activity.points[0], state.width, state.height, s);
+        const tileSize = 256;
+        const minTileX = Math.floor((vp.centerWorld.x - state.width / 2) / tileSize) - 1;
+        const maxTileX = Math.floor((vp.centerWorld.x + state.width / 2) / tileSize) + 1;
+        const minTileY = Math.floor((vp.centerWorld.y - state.height / 2) / tileSize) - 1;
+        const maxTileY = Math.floor((vp.centerWorld.y + state.height / 2) / tileSize) + 1;
+
+        const promises = [];
+        for (let tx = minTileX; tx <= maxTileX; tx++) {
+          for (let ty = minTileY; ty <= maxTileY; ty++) {
+            const maxTile = Math.pow(2, vp.zoom);
+            if (ty < 0 || ty >= maxTile) continue;
+            const wrappedX = ((tx % maxTile) + maxTile) % maxTile;
+            const key = `${state.mapStyle}_${vp.zoom}_${wrappedX}_${ty}`;
+            if (tileCache.get(key) instanceof HTMLImageElement) continue;
+
+            promises.push(new Promise((res) => {
+              const img = new Image();
+              img.crossOrigin = 'anonymous';
+              img.onload = () => { tileCache.set(key, img); res(); };
+              img.onerror = () => { tileCache.set(key, 'error'); res(); };
+              img.src = MAP_STYLES[state.mapStyle].url(vp.zoom, wrappedX, ty);
+            }));
+          }
+        }
+        // Wait up to 3.5 seconds max so export never hangs
+        Promise.race([
+          Promise.all(promises),
+          new Promise(r => setTimeout(r, 3500))
+        ]).then(resolve);
+      });
+    }
+
+    // =========================================================================
+    // 8. INTERPOLATION & FORMATTING HELPERS
+    // =========================================================================
+    function getInterpolatedState(activity, t) {
+      const pts = activity.points;
+      if (t <= 0) return { ...pts[0], index: 0 };
+      if (t >= activity.totalTime) return { ...pts[pts.length - 1], index: pts.length - 1 };
+
+      // Binary search for segment
+      let lo = 0, hi = pts.length - 1;
+      while (lo < hi - 1) {
+        const mid = (lo + hi) >> 1;
+        if (pts[mid].t <= t) lo = mid;
+        else hi = mid;
+      }
+
+      const p0 = pts[lo];
+      const p1 = pts[hi];
+      const dt = p1.t - p0.t;
+      const f = dt > 0 ? (t - p0.t) / dt : 0;
+
+      // Shortest-angle bearing interpolation
+      let dBearing = ((p1.bearing - p0.bearing + 540) % 360) - 180;
+      const bearing = (p0.bearing + dBearing * f + 360) % 360;
+
+      return {
+        index: lo,
+        lat: p0.lat + (p1.lat - p0.lat) * f,
+        lon: p0.lon + (p1.lon - p0.lon) * f,
+        t,
+        dist: p0.dist + (p1.dist - p0.dist) * f,
+        alt: p0.alt + (p1.alt - p0.alt) * f,
+        hr: (p0.hr != null && p1.hr != null) ? Math.round(p0.hr + (p1.hr - p0.hr) * f) : p0.hr,
+        speed: p0.speed + (p1.speed - p0.speed) * f,
+        bearing,
+        grade: p0.grade + (p1.grade - p0.grade) * f,
+        gain: p0.gain + (p1.gain - p0.gain) * f
+      };
+    }
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function formatPace(speedMs) {
+      if (!speedMs || speedMs < 0.35) return '--:--';
+      const secPerKm = Math.min(1800, 1000 / speedMs);
+      const m = Math.floor(secPerKm / 60);
+      const s = Math.floor(secPerKm % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function getPaceColor(speed, slowSpeed, fastSpeed) {
+      const ratio = Math.max(0, Math.min(1, (speed - slowSpeed) / Math.max(0.1, fastSpeed - slowSpeed)));
+      // 0 = red (#ef4444), 0.35 = orange (#f97316), 0.65 = yellow (#eab308), 1.0 = green (#22c55e)
+      if (ratio >= 0.65) {
+        const t = (ratio - 0.65) / 0.35;
+        return lerpColor('#eab308', '#22c55e', t);
+      } else if (ratio >= 0.35) {
+        const t = (ratio - 0.35) / 0.3;
+        return lerpColor('#f97316', '#eab308', t);
+      } else {
+        const t = ratio / 0.35;
+        return lerpColor('#ef4444', '#f97316', t);
+      }
+    }
+
+    function lerpColor(hexA, hexB, t) {
+      const a = parseInt(hexA.slice(1), 16);
+      const b = parseInt(hexB.slice(1), 16);
+      const r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+      const g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+      const bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+      return `rgb(${r},${g},${bl})`;
+    }
+
+    function getHRZone(hr, maxHR) {
+      if (!hr) return { label: '--', color: '#64748b' };
+      const refMax = Math.max(maxHR || 185, 175);
+      const pct = hr / refMax;
+      if (pct < 0.6) return { label: 'Z1', color: '#94a3b8' };
+      if (pct < 0.7) return { label: 'Z2', color: '#38bdf8' };
+      if (pct < 0.8) return { label: 'Z3', color: '#10b981' };
+      if (pct < 0.9) return { label: 'Z4', color: '#f59e0b' };
+      return { label: 'Z5', color: '#ef4444' };
+    }
+
+    function getCompassLabel(deg) {
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const idx = Math.round(((deg % 360) / 45)) % 8;
+      return `${dirs[idx]} ${Math.round(deg)}°`;
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+
+    // =========================================================================
+    // 9. HD CANVAS RENDERER (ENTIRE SCENE ON ONE CANVAS)
+    // =========================================================================
+    function renderFrame() {
+      const act = state.activity;
+      if (!act) return;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const s = w / 1080; // Responsive scale factor (1.0 at 1080p)
+
+      const cur = getInterpolatedState(act, state.currentTime);
+      const style = MAP_STYLES[state.mapStyle];
+
+      // --- 1. BACKGROUND & MAP TILES ---
+      ctx.fillStyle = style.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const vp = getMapViewport(act, cur, w, h, s);
+      const tileSize = 256;
+      const minTileX = Math.floor((vp.centerWorld.x - vp.mapCenterX) / tileSize) - 1;
+      const maxTileX = Math.floor((vp.centerWorld.x + (w - vp.mapCenterX)) / tileSize) + 1;
+      const minTileY = Math.floor((vp.centerWorld.y - vp.mapCenterY) / tileSize) - 1;
+      const maxTileY = Math.floor((vp.centerWorld.y + (h - vp.mapCenterY)) / tileSize) + 1;
+
+      for (let tx = minTileX; tx <= maxTileX; tx++) {
+        for (let ty = minTileY; ty <= maxTileY; ty++) {
+          const drawX = Math.floor(vp.mapCenterX + (tx * tileSize - vp.centerWorld.x));
+          const drawY = Math.floor(vp.mapCenterY + (ty * tileSize - vp.centerWorld.y));
+          const tile = getTileImage(state.mapStyle, vp.zoom, tx, ty);
+
+          if (tile instanceof HTMLImageElement) {
+            ctx.drawImage(tile, drawX, drawY, tileSize + 1, tileSize + 1);
+          } else {
+            // Clean vector grid fallback
+            ctx.strokeStyle = style.grid;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(drawX, drawY, tileSize, tileSize);
+          }
+        }
+      }
+
+      // Helper to convert lat/lon -> canvas pixel
+      const toCanvas = (lat, lon) => {
+        const pt = latLonToWorld(lat, lon, vp.zoom);
+        return {
+          x: vp.mapCenterX + (pt.x - vp.centerWorld.x),
+          y: vp.mapCenterY + (pt.y - vp.centerWorld.y)
+        };
+      };
+
+      // --- 2. FULL ROUTE (MUTED UNDERLAY) ---
+      ctx.save();
+      ctx.beginPath();
+      act.points.forEach((p, i) => {
+        const c = toCanvas(p.lat, p.lon);
+        if (i === 0) ctx.moveTo(c.x, c.y);
+        else ctx.lineTo(c.x, c.y);
+      });
+      ctx.strokeStyle = state.mapStyle === 'dark' ? 'rgba(148,163,184,0.35)' : 'rgba(100,116,139,0.45)';
+      ctx.lineWidth = 10 * s;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // --- 3. COMPLETED ROUTE (WHITE CASING + PACE-COLORED CORE) ---
+      const completedPts = [];
+      for (let i = 0; i <= cur.index; i++) {
+        completedPts.push({ ...toCanvas(act.points[i].lat, act.points[i].lon), speed: act.points[i].speed });
+      }
+      const curPos = toCanvas(cur.lat, cur.lon);
+      completedPts.push({ x: curPos.x, y: curPos.y, speed: cur.speed });
+
+      if (completedPts.length > 1) {
+        // White outer casing
+        ctx.beginPath();
+        completedPts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+        ctx.lineWidth = 14 * s;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        // Pace-colored segments
+        ctx.lineWidth = 8.5 * s;
+        for (let i = 1; i < completedPts.length; i++) {
+          ctx.beginPath();
+          ctx.moveTo(completedPts[i - 1].x, completedPts[i - 1].y);
+          ctx.lineTo(completedPts[i].x, completedPts[i].y);
+          ctx.strokeStyle = getPaceColor(completedPts[i].speed, act.slowSpeed, act.fastSpeed);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // --- 4. START MARKER ("S") ---
+      const startPos = toCanvas(act.points[0].lat, act.points[0].lon);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(startPos.x, startPos.y, 17 * s, 0, Math.PI * 2);
+      ctx.fillStyle = '#10b981';
+      ctx.fill();
+      ctx.lineWidth = 3.5 * s;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${18 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('S', startPos.x, startPos.y + 1 * s);
+      ctx.restore();
+
+      // --- 5. KILOMETER MARKERS (1, 2, 3...) ---
+      act.kmMarkers.forEach((km) => {
+        const kp = toCanvas(km.lat, km.lon);
+        const passed = cur.dist >= km.dist;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(kp.x, kp.y, 16 * s, 0, Math.PI * 2);
+        ctx.fillStyle = passed ? '#f97316' : '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 3 * s;
+        ctx.strokeStyle = passed ? '#ffffff' : '#f97316';
+        ctx.stroke();
+
+        ctx.fillStyle = passed ? '#ffffff' : '#0f172a';
+        ctx.font = `800 ${16 * s}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(km.km), kp.x, kp.y + 1 * s);
+        ctx.restore();
+      });
+
+      // --- 6. LIVE RUNNER MARKER (GLOWING DIRECTIONAL ARROW) ---
+      ctx.save();
+      ctx.translate(curPos.x, curPos.y);
+
+      // Outer glowing halo
+      ctx.beginPath();
+      ctx.arc(0, 0, 28 * s, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.25)';
+      ctx.fill();
+
+      // White circle base
+      ctx.beginPath();
+      ctx.arc(0, 0, 19 * s, 0, Math.PI * 2);
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+      ctx.lineWidth = 4 * s;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      // Rotated directional triangle
+      ctx.rotate((cur.bearing * Math.PI) / 180);
+      ctx.beginPath();
+      ctx.moveTo(0, -10 * s);
+      ctx.lineTo(7.5 * s, 7 * s);
+      ctx.lineTo(0, 3.5 * s);
+      ctx.lineTo(-7.5 * s, 7 * s);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+
+      // --- 7. FLOATING CALLOUT BUBBLE ABOVE RUNNER ---
+      const paceText = `${formatPace(cur.speed)} /km`;
+      const hrText = cur.hr ? `  •  ♥ ${cur.hr} bpm` : '';
+      ctx.save();
+      ctx.font = `700 ${20 * s}px Inter, sans-serif`;
+      const calloutW = ctx.measureText(paceText + hrText).width + 36 * s;
+      const calloutH = 42 * s;
+      let cx = curPos.x - calloutW / 2;
+      cx = Math.max(36 * s, Math.min(w - calloutW - 36 * s, cx));
+      const cy = Math.max(270 * s, curPos.y - 72 * s);
+
+      drawRoundRect(ctx, cx, cy, calloutW, calloutH, 21 * s);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 1.5 * s;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(paceText, cx + 18 * s, cy + calloutH / 2 + 1 * s);
+      if (cur.hr) {
+        const pw = ctx.measureText(paceText).width;
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('  •  ', cx + 18 * s + pw, cy + calloutH / 2 + 1 * s);
+        const dotW = ctx.measureText('  •  ').width;
+        ctx.fillStyle = '#f87171';
+        ctx.fillText('♥ ', cx + 18 * s + pw + dotW, cy + calloutH / 2 + 1 * s);
+        const heartW = ctx.measureText('♥ ').width;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`${cur.hr} bpm`, cx + 18 * s + pw + dotW + heartW, cy + calloutH / 2 + 1 * s);
+      }
+      ctx.restore();
+
+      // Map Attribution (neatly above Bottom HUD)
+      const hudBottomMargin = 42 * s;
+      const hudH = 490 * s;
+      const hudY = h - hudH - hudBottomMargin;
+      ctx.save();
+      ctx.font = `600 ${15 * s}px Inter, sans-serif`;
+      const attrW = ctx.measureText(style.attr).width + 16 * s;
+      drawRoundRect(ctx, w - attrW - 44 * s, hudY - 34 * s, attrW, 24 * s, 6 * s);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fill();
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(style.attr, w - 52 * s, hudY - 22 * s);
+      ctx.restore();
+
+      // --- 8. TOP FLOATING HEADER CARD ---
+      const padX = 42 * s;
+      const topY = 46 * s;
+      const cardW = w - padX * 2;
+      const topH = 148 * s;
+
+      ctx.save();
+      drawRoundRect(ctx, padX, topY, cardW, topH, 28 * s);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 2 * s;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.stroke();
+
+      // Orange Icon Box
+      const iconSize = 84 * s;
+      const iconX = padX + 28 * s;
+      const iconY = topY + (topH - iconSize) / 2;
+      drawRoundRect(ctx, iconX, iconY, iconSize, iconSize, 20 * s);
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+
+      // Crisp Vector Runner Icon inside Orange Box
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const icx = iconX + iconSize / 2;
+      const icy = iconY + iconSize / 2;
+      ctx.beginPath();
+      ctx.arc(icx + 8 * s, icy - 18 * s, 7.5 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 6 * s;
+      ctx.beginPath();
+      ctx.moveTo(icx - 14 * s, icy - 4 * s);
+      ctx.lineTo(icx + 2 * s, icy - 8 * s);
+      ctx.lineTo(icx + 14 * s, icy + 2 * s);
+      ctx.moveTo(icx + 2 * s, icy - 6 * s);
+      ctx.lineTo(icx - 2 * s, icy + 10 * s);
+      ctx.lineTo(icx - 14 * s, icy + 22 * s);
+      ctx.moveTo(icx - 2 * s, icy + 10 * s);
+      ctx.lineTo(icx + 10 * s, icy + 16 * s);
+      ctx.lineTo(icx + 14 * s, icy + 26 * s);
+      ctx.stroke();
+
+      // Activity Title + Sport Pill
+      const textX = iconX + iconSize + 24 * s;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${32 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      const displayTitle = state.title.length > 22 ? state.title.slice(0, 21) + '…' : state.title;
+      ctx.fillText(displayTitle, textX, topY + 66 * s);
+      const titleW = ctx.measureText(displayTitle).width;
+
+      // Sport Pill Badge
+      const pillX = textX + titleW + 14 * s;
+      const pillY = topY + 38 * s;
+      ctx.font = `800 ${17 * s}px Inter, sans-serif`;
+      const sportW = ctx.measureText(state.sport).width + 24 * s;
+      drawRoundRect(ctx, pillX, pillY, sportW, 32 * s, 10 * s);
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
+      ctx.fill();
+      ctx.fillStyle = '#fb923c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(state.sport, pillX + sportW / 2, pillY + 17 * s);
+
+      // Subtitle: Date • Time • Speed
+      const dtObj = new Date(act.startTimeMs);
+      const dateStr = dtObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const timeStr = dtObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `600 ${20 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(`${dateStr}  •  ${timeStr}  •  ${Math.round(state.speedMultiplier)}X SPEED`, textX, topY + 106 * s);
+
+      // Right Side: Elapsed Time & Speed Pill
+      const rightX = padX + cardW - 30 * s;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${46 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(formatClock(cur.t), rightX, topY + 72 * s);
+
+      // Speed Pill on bottom-right
+      const spdLabel = `${Math.round(state.speedMultiplier)}X`;
+      ctx.font = `800 ${18 * s}px Inter, sans-serif`;
+      const spdPillW = ctx.measureText(spdLabel).width + 24 * s;
+      const spdPillX = rightX - spdPillW;
+      const spdPillY = topY + 86 * s;
+      drawRoundRect(ctx, spdPillX, spdPillY, spdPillW, 32 * s, 16 * s);
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(spdLabel, spdPillX + spdPillW / 2, spdPillY + 17 * s);
+
+      // "of 34:09" next to speed pill
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `600 ${21 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(`of ${formatClock(act.totalTime)}`, spdPillX - 12 * s, spdPillY + 17 * s);
+      ctx.restore();
+
+      // --- 9. FLOATING LEGEND & SPLIT PILLS ---
+      const pillsY = topY + topH + 18 * s;
+      const pillH = 44 * s;
+
+      // Left Pill: PACE (KM): FAST [gradient] SLOW
+      ctx.save();
+      const leftPillW = 390 * s;
+      drawRoundRect(ctx, padX, pillsY, leftPillW, pillH, 22 * s);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 1.5 * s;
+      ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = `700 ${16 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('PACE (KM): FAST', padX + 18 * s, pillsY + pillH / 2 + 1 * s);
+
+      const gradX = padX + 178 * s;
+      const gradW = 120 * s;
+      const grad = ctx.createLinearGradient(gradX, 0, gradX + gradW, 0);
+      grad.addColorStop(0, '#22c55e');
+      grad.addColorStop(0.4, '#eab308');
+      grad.addColorStop(0.75, '#f97316');
+      grad.addColorStop(1, '#ef4444');
+      drawRoundRect(ctx, gradX, pillsY + pillH / 2 - 5 * s, gradW, 10 * s, 5 * s);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('SLOW', gradX + gradW + 12 * s, pillsY + pillH / 2 + 1 * s);
+
+      // Right Pill: KM X • 3.25 km
+      const curKmNum = Math.floor(cur.dist / 1000) + 1;
+      const splitText = `KM ${curKmNum}  •  ${(cur.dist / 1000).toFixed(2)} km`;
+      ctx.font = `800 ${18 * s}px Inter, sans-serif`;
+      const rightPillW = ctx.measureText(splitText).width + 40 * s;
+      const rightPillX = w - padX - rightPillW;
+      drawRoundRect(ctx, rightPillX, pillsY, rightPillW, pillH, 22 * s);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.fillText(splitText, rightPillX + rightPillW / 2, pillsY + pillH / 2 + 1 * s);
+      ctx.restore();
+
+      // --- 10. BOTTOM FLOATING TELEMETRY HUD CARD ---
+      ctx.save();
+      drawRoundRect(ctx, padX, hudY, cardW, hudH, 32 * s);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.fill();
+      ctx.lineWidth = 2 * s;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.stroke();
+
+      // Top Progress Bar inside HUD Card
+      const progress = act.totalDist > 0 ? Math.min(1, cur.dist / act.totalDist) : (cur.t / act.totalTime);
+      ctx.save();
+      drawRoundRect(ctx, padX, hudY, cardW, hudH, 32 * s);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(padX, hudY, cardW, 7 * s);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(padX, hudY, cardW * progress, 7 * s);
+      ctx.restore();
+
+      // ROW 1: DISTANCE | CURRENT PACE
+      const r1Y = hudY + 26 * s;
+      const r1H = 128 * s;
+      const halfW = cardW / 2;
+
+      // Vertical divider Row 1
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+      ctx.lineWidth = 1.5 * s;
+      ctx.beginPath();
+      ctx.moveTo(padX + halfW, r1Y + 8 * s);
+      ctx.lineTo(padX + halfW, r1Y + r1H - 8 * s);
+      ctx.stroke();
+
+      // Col 1: DISTANCE
+      const c1X = padX + 32 * s;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `700 ${18 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('DISTANCE', c1X, r1Y + 22 * s);
+
+      ctx.fillStyle = '#f97316';
+      ctx.font = `800 ${18 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(`${Math.round(progress * 100)}%`, padX + halfW - 28 * s, r1Y + 22 * s);
+
+      const distValStr = (cur.dist / 1000).toFixed(2);
+      ctx.fillStyle = '#f97316';
+      ctx.font = `900 ${54 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.fillText(distValStr, c1X, r1Y + 84 * s);
+      const distValW = ctx.measureText(distValStr).width;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = `700 ${24 * s}px Inter, sans-serif`;
+      ctx.fillText(' km', c1X + distValW + 4 * s, r1Y + 84 * s);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
+      ctx.fillText(`of ${(act.totalDist / 1000).toFixed(2)} km total`, c1X, r1Y + 114 * s);
+
+      // Col 2: CURRENT PACE
+      const c2X = padX + halfW + 32 * s;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `700 ${18 * s}px Inter, sans-serif`;
+      ctx.fillText('CURRENT PACE', c2X, r1Y + 22 * s);
+
+      const curPaceStr = formatPace(cur.speed);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${54 * s}px Inter, sans-serif`;
+      ctx.fillText(curPaceStr, c2X, r1Y + 84 * s);
+      const paceValW = ctx.measureText(curPaceStr).width;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `700 ${24 * s}px Inter, sans-serif`;
+      ctx.fillText(' /km', c2X + paceValW + 4 * s, r1Y + 84 * s);
+
+      const kmh = (cur.speed * 3.6).toFixed(1);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
+      ctx.fillText(`${kmh} km/h  •  Avg ${formatPace(act.avgSpeed)} /km`, c2X, r1Y + 114 * s);
+
+      // Horizontal Divider
+      const r2Y = r1Y + r1H + 10 * s;
+      ctx.beginPath();
+      ctx.moveTo(padX + 24 * s, r2Y);
+      ctx.lineTo(padX + cardW - 24 * s, r2Y);
+      ctx.stroke();
+
+      // ROW 2: HEART RATE | ELEVATION | CALORIES
+      const r2H = 122 * s;
+      const thirdW = cardW / 3;
+
+      for (let i = 1; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(padX + thirdW * i, r2Y + 16 * s);
+        ctx.lineTo(padX + thirdW * i, r2Y + r2H - 12 * s);
+        ctx.stroke();
+      }
+
+      // Col 1: HEART RATE
+      const hrX = padX + 28 * s;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `700 ${17 * s}px Inter, sans-serif`;
+      ctx.fillText('HEART RATE', hrX, r2Y + 34 * s);
+
+      const zone = getHRZone(cur.hr, act.maxHR);
+      const zPillX = padX + thirdW - 58 * s;
+      drawRoundRect(ctx, zPillX, r2Y + 16 * s, 40 * s, 26 * s, 8 * s);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+      ctx.fill();
+      ctx.fillStyle = zone.color;
+      ctx.font = `800 ${15 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(zone.label, zPillX + 20 * s, r2Y + 34 * s);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f87171';
+      ctx.font = `800 ${32 * s}px Inter, sans-serif`;
+      ctx.fillText('♥', hrX, r2Y + 80 * s);
+      const hrValStr = cur.hr ? String(cur.hr) : '--';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${40 * s}px Inter, sans-serif`;
+      ctx.fillText(hrValStr, hrX + 32 * s, r2Y + 82 * s);
+      const hrValW = ctx.measureText(hrValStr).width;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
+      ctx.fillText(' bpm', hrX + 34 * s + hrValW, r2Y + 82 * s);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = `600 ${17 * s}px Inter, sans-serif`;
+      ctx.fillText(act.avgHR ? `Avg ${act.avgHR} • Max ${act.maxHR}` : 'No HR sensor', hrX, r2Y + 110 * s);
+
+      // Col 2: ELEVATION
+      const elX = padX + thirdW + 24 * s;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `700 ${17 * s}px Inter, sans-serif`;
+      ctx.fillText('ELEVATION', elX, r2Y + 34 * s);
+
+      const gradeStr = `${cur.grade >= 0 ? '+' : ''}${cur.grade.toFixed(1)}%`;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = `700 ${16 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(gradeStr, padX + thirdW * 2 - 20 * s, r2Y + 34 * s);
+
+      ctx.textAlign = 'left';
+      const altStr = cur.alt.toFixed(1);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${40 * s}px Inter, sans-serif`;
+      ctx.fillText(altStr, elX, r2Y + 82 * s);
+      const altW = ctx.measureText(altStr).width;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
+      ctx.fillText(' m', elX + altW + 4 * s, r2Y + 82 * s);
+
+      const terrain = cur.grade > 2 ? 'Climb' : (cur.grade < -2 ? 'Descent' : 'Flat');
+      ctx.fillStyle = '#2dd4bf';
+      ctx.font = `600 ${17 * s}px Inter, sans-serif`;
+      ctx.fillText(`Gain +${Math.round(cur.gain)} m • ${terrain}`, elX, r2Y + 110 * s);
+
+      // Col 3: CALORIES
+      const calX = padX + thirdW * 2 + 24 * s;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `700 ${17 * s}px Inter, sans-serif`;
+      ctx.fillText('CALORIES', calX, r2Y + 34 * s);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `700 ${16 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(getCompassLabel(cur.bearing), padX + cardW - 24 * s, r2Y + 34 * s);
+
+      ctx.textAlign = 'left';
+      const curCal = Math.round(act.totalCalories * progress);
+      ctx.fillStyle = '#fb923c';
+      ctx.font = `900 ${40 * s}px Inter, sans-serif`;
+      ctx.fillText(String(curCal), calX, r2Y + 82 * s);
+      const calW = ctx.measureText(String(curCal)).width;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
+      ctx.fillText(' kcal', calX + calW + 4 * s, r2Y + 82 * s);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = `600 ${17 * s}px Inter, sans-serif`;
+      ctx.fillText(`Total ${act.totalCalories} kcal`, calX, r2Y + 110 * s);
+
+      // Horizontal Divider before Elevation Chart
+      const r3Y = r2Y + r2H + 10 * s;
+      ctx.beginPath();
+      ctx.moveTo(padX + 24 * s, r3Y);
+      ctx.lineTo(padX + cardW - 24 * s, r3Y);
+      ctx.stroke();
+
+      // ROW 3: LIVE ELEVATION PROFILE
+      ctx.fillStyle = '#f97316';
+      ctx.font = `800 ${17 * s}px Inter, sans-serif`;
+      ctx.fillText('LIVE ELEVATION PROFILE', padX + 28 * s, r3Y + 32 * s);
+
+      // Terrain pill
+      const tpX = padX + 258 * s;
+      drawRoundRect(ctx, tpX, r3Y + 14 * s, 72 * s, 24 * s, 8 * s);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = `700 ${13 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(terrain.toUpperCase(), tpX + 36 * s, r3Y + 30 * s);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `600 ${16 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText(
+        `Min ${act.minAlt.toFixed(1)}m • Max ${act.maxAlt.toFixed(1)}m • Gain +${act.totalGain}m`,
+        padX + cardW - 28 * s,
+        r3Y + 32 * s
+      );
+
+      // Elevation Area Chart Geometry
+      const chX = padX + 72 * s;
+      const chY = r3Y + 50 * s;
+      const chW = cardW - 104 * s;
+      const chH = 104 * s;
+      const altMin = Math.floor(act.minAlt - 2);
+      const altMax = Math.ceil(act.maxAlt + 2);
+      const altSpan = Math.max(5, altMax - altMin);
+
+      // Horizontal Gridlines & Y-Axis Labels
+      ctx.font = `600 ${14 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#64748b';
+      for (let g = 0; g <= 2; g++) {
+        const gy = chY + (chH * g) / 2;
+        const gVal = Math.round(altMax - (altSpan * g) / 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 1 * s;
+        ctx.beginPath();
+        ctx.moveTo(chX, gy);
+        ctx.lineTo(chX + chW, gy);
+        ctx.stroke();
+        ctx.fillText(`${gVal}m`, chX - 10 * s, gy + 5 * s);
+      }
+
+      // Full Elevation Area (Muted)
+      const pts = act.points;
+      const step = Math.max(1, Math.floor(pts.length / 180));
+      ctx.beginPath();
+      ctx.moveTo(chX, chY + chH);
+      for (let i = 0; i < pts.length; i += step) {
+        const px = chX + (pts[i].dist / Math.max(1, act.totalDist)) * chW;
+        const py = chY + chH - ((pts[i].alt - altMin) / altSpan) * chH;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(chX + chW, chY + chH);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.fill();
+
+      // Traversed Elevation Area (Orange Gradient)
+      const curChartX = chX + progress * chW;
+      const curChartY = chY + chH - ((cur.alt - altMin) / altSpan) * chH;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(chX, chY - 10 * s, Math.max(0, curChartX - chX), chH + 20 * s);
+      ctx.clip();
+
+      ctx.beginPath();
+      ctx.moveTo(chX, chY + chH);
+      for (let i = 0; i < pts.length; i += step) {
+        const px = chX + (pts[i].dist / Math.max(1, act.totalDist)) * chW;
+        const py = chY + chH - ((pts[i].alt - altMin) / altSpan) * chH;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(chX + chW, chY + chH);
+      ctx.closePath();
+
+      const elGrad = ctx.createLinearGradient(0, chY, 0, chY + chH);
+      elGrad.addColorStop(0, 'rgba(249, 115, 22, 0.55)');
+      elGrad.addColorStop(1, 'rgba(249, 115, 22, 0.05)');
+      ctx.fillStyle = elGrad;
+      ctx.fill();
+
+      // Bright Orange Top Stroke
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += step) {
+        const px = chX + (pts[i].dist / Math.max(1, act.totalDist)) * chW;
+        const py = chY + chH - ((pts[i].alt - altMin) / altSpan) * chH;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 3.5 * s;
+      ctx.stroke();
+      ctx.restore();
+
+      // Vertical Indicator Line & Glowing Dot
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.85)';
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(curChartX, chY);
+      ctx.lineTo(curChartX, chY + chH);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(curChartX, curChartY, 7 * s, 0, Math.PI * 2);
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+      ctx.lineWidth = 2.5 * s;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      // Floating Elevation Value Badge
+      const badgeTxt = `${cur.alt.toFixed(1)} m`;
+      ctx.font = `700 ${15 * s}px Inter, sans-serif`;
+      const bW = ctx.measureText(badgeTxt).width + 18 * s;
+      const bX = Math.min(chX + chW - bW, curChartX + 12 * s);
+      const bY = Math.max(chY, curChartY - 14 * s);
+      drawRoundRect(ctx, bX, bY, bW, 26 * s, 6 * s);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 1 * s;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(badgeTxt, bX + bW / 2, bY + 18 * s);
+
+      // X-Axis Distance Ticks
+      ctx.fillStyle = '#64748b';
+      ctx.font = `600 ${14 * s}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      for (let t = 0; t <= 4; t++) {
+        const tx = chX + (chW * t) / 4;
+        const dKm = ((act.totalDist / 1000) * t) / 4;
+        ctx.fillText(`${dKm.toFixed(1)} km`, tx, chY + chH + 22 * s);
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 10. ANIMATION LOOP & PLAYBACK CONTROLS
+    // =========================================================================
+    function updatePlaybackUI() {
+      if (!state.activity) return;
+      uiCurrentTime.textContent = formatClock(state.currentTime);
+      uiTotalTime.textContent = formatClock(state.activity.totalTime);
+      const pct = state.activity.totalTime > 0 ? (state.currentTime / state.activity.totalTime) * 1000 : 0;
+      timelineSlider.value = Math.round(pct);
+    }
+
+    function setPlaying(playing) {
+      state.isPlaying = playing;
+      iconPlay.classList.toggle('hidden', playing);
+      iconPause.classList.toggle('hidden', !playing);
+      textPlayPause.textContent = playing ? 'Pause' : 'Play';
+      if (playing) {
+        state.lastFrameTs = performance.now();
+        requestAnimationFrame(animationLoop);
+      }
+    }
+
+    function animationLoop(now) {
+      if (!state.isPlaying || !state.activity) return;
+      const dt = Math.min(0.1, (now - state.lastFrameTs) / 1000);
+      state.lastFrameTs = now;
+
+      state.currentTime += dt * state.speedMultiplier;
+
+      if (state.currentTime >= state.activity.totalTime) {
+        state.currentTime = state.activity.totalTime;
+        renderFrame();
+        updatePlaybackUI();
+        if (state.isExporting) {
+          finishVideoExport();
+        } else {
+          setPlaying(false);
+        }
+        return;
+      }
+
+      renderFrame();
+      updatePlaybackUI();
+
+      if (state.isExporting) {
+        const pct = Math.min(99, Math.round((state.currentTime / state.activity.totalTime) * 100));
+        document.getElementById('exportPercentText').textContent = `${pct}%`;
+        document.getElementById('exportProgressBar').style.width = `${pct}%`;
+        document.getElementById('recordingOverlayText').textContent = `MEREKAM VIDEO HD... ${pct}%`;
+      }
+
+      requestAnimationFrame(animationLoop);
+    }
+
+    // =========================================================================
+    // 11. HD VIDEO EXPORT ENGINE (MediaRecorder + canvas.captureStream)
+    // =========================================================================
+    async function startVideoExport() {
+      if (!state.activity || state.isExporting) return;
+
+      if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+        showToast('Browser Anda tidak mendukung perekaman video Canvas (MediaRecorder). Gunakan Chrome/Edge/Safari terbaru.', 'error');
+        return;
+      }
+
+      state.isExporting = true;
+      setPlaying(false);
+
+      const exportBtn = document.getElementById('btnExportVideo');
+      const progBox = document.getElementById('exportProgressContainer');
+      const recOverlay = document.getElementById('recordingOverlay');
+      exportBtn.disabled = true;
+      exportBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      progBox.classList.remove('hidden');
+      recOverlay.classList.remove('hidden');
+      document.getElementById('exportStatusText').textContent = 'Memuat tile peta HD...';
+      document.getElementById('exportPercentText').textContent = '0%';
+      document.getElementById('exportProgressBar').style.width = '0%';
+
+      // Preload map tiles so video has crisp map from frame 1
+      await preloadVisibleTiles();
+      if (!state.isExporting) return; // In case user cancelled
+
+      state.currentTime = 0;
+      renderFrame();
+
+      const fps = parseInt(document.getElementById('selectFPS').value, 10) || 30;
+      const stream = canvas.captureStream(fps);
+
+      // Select best supported MIME type
+      const mimeCandidates = [
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+      const bitrate = state.width >= 1080 ? 10_000_000 : 6_000_000;
+
+      state.recordedChunks = [];
+      try {
+        state.mediaRecorder = new MediaRecorder(stream, {
+          mimeType: mimeType || undefined,
+          videoBitsPerSecond: bitrate
+        });
+      } catch (err) {
+        showToast('Gagal memulai MediaRecorder: ' + err.message, 'error');
+        resetExportUI();
+        return;
+      }
+
+      state.mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+      };
+
+      state.mediaRecorder.onstop = () => {
+        if (!state.recordedChunks.length) return;
+        const finalMime = state.mediaRecorder.mimeType || mimeType || 'video/webm';
+        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(state.recordedChunks, { type: finalMime });
+        const url = URL.createObjectURL(blob);
+
+        const safeName = state.title.replace(/[^a-z0-9\-_]+/gi, '_').toLowerCase();
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}_${state.width}x${state.height}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+        showToast(`Video HD berhasil diekspor! (${ext.toUpperCase()} • ${sizeMB} MB)`, 'success');
+        resetExportUI();
+      };
+
+      document.getElementById('exportStatusText').textContent = 'Merekam animasi HD...';
+      state.mediaRecorder.start(250);
+      setPlaying(true);
+    }
+
+    function finishVideoExport() {
+      setPlaying(false);
+      document.getElementById('exportPercentText').textContent = '100%';
+      document.getElementById('exportProgressBar').style.width = '100%';
+      document.getElementById('exportStatusText').textContent = 'Menyimpan file video...';
+      setTimeout(() => {
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+          state.mediaRecorder.stop();
+        }
+      }, 300);
+    }
+
+    function cancelVideoExport() {
+      state.isExporting = false;
+      setPlaying(false);
+      state.recordedChunks = [];
+      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        state.mediaRecorder.onstop = null;
+        state.mediaRecorder.stop();
+      }
+      resetExportUI();
+      showToast('Ekspor video dibatalkan.', 'warn');
+    }
+
+    function resetExportUI() {
+      state.isExporting = false;
+      const exportBtn = document.getElementById('btnExportVideo');
+      exportBtn.disabled = false;
+      exportBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      document.getElementById('exportProgressContainer').classList.add('hidden');
+      document.getElementById('recordingOverlay').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 12. FILE LOADING & UI EVENT BINDINGS
+    // =========================================================================
+    function loadActivityIntoStudio(activity, titleName) {
+      setPlaying(false);
+      state.activity = activity;
+      state.currentTime = activity.totalTime * 0.62; // Preview at 62% like reference screenshot
+      state.title = titleName || 'My Activity';
+      state.sport = activity.sport || 'RUN';
+
+      document.getElementById('inputTitle').value = state.title;
+      document.getElementById('selectSport').value = state.sport;
+
+      // Update stats box
+      document.getElementById('statPoints').textContent = activity.points.length.toLocaleString();
+      document.getElementById('statDist').textContent = `${(activity.totalDist / 1000).toFixed(2)} km`;
+      document.getElementById('statHR').textContent = activity.hasHR ? `Avg ${activity.avgHR} bpm` : 'Tidak ada';
+      document.getElementById('statElev').textContent = `+${activity.totalGain} m`;
+
+      updatePlaybackUI();
+      renderFrame();
+    }
+
+    async function handleFileUpload(file) {
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const baseName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+
+      try {
+        let parsed;
+        if (ext === 'fit') {
+          const buf = await file.arrayBuffer();
+          parsed = parseFIT(buf);
+        } else if (ext === 'gpx') {
+          const text = await file.text();
+          parsed = parseGPX(text);
+        } else if (ext === 'tcx') {
+          const text = await file.text();
+          parsed = parseTCX(text);
+        } else {
+          throw new Error('Format file tidak didukung. Gunakan file .FIT, .GPX, atau .TCX.');
+        }
+
+        const processed = processActivityData(parsed);
+        loadActivityIntoStudio(processed, parsed.sourceName !== 'FIT Activity' ? parsed.sourceName : baseName);
+        document.getElementById('headerStatusBadge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${file.name}`;
+        showToast(`Berhasil memuat ${file.name} (${processed.points.length} titik GPS)`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Gagal membaca file aktivitas.', 'error');
+      }
+    }
+
+    // Event Listeners
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+      if (e.target.files[0]) handleFileUpload(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-orange-500', 'bg-orange-500/10');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-orange-500', 'bg-orange-500/10');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-orange-500', 'bg-orange-500/10');
+      if (e.dataTransfer.files[0]) handleFileUpload(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById('btnLoadDemo').addEventListener('click', () => {
+      const demo = createJakartaDemoActivity();
+      loadActivityIntoStudio(demo, 'Jakarta - Recovery');
+      showToast('Demo "Jakarta - Recovery" dimuat.', 'info');
+    });
+
+    btnPlayPause.addEventListener('click', () => {
+      if (!state.activity) return;
+      if (state.currentTime >= state.activity.totalTime) state.currentTime = 0;
+      setPlaying(!state.isPlaying);
+    });
+
+    document.getElementById('btnRestart').addEventListener('click', () => {
+      if (!state.activity) return;
+      state.currentTime = 0;
+      updatePlaybackUI();
+      renderFrame();
+      setPlaying(true);
+    });
+
+    timelineSlider.addEventListener('input', (e) => {
+      if (!state.activity) return;
+      state.currentTime = (parseInt(e.target.value, 10) / 1000) * state.activity.totalTime;
+      updatePlaybackUI();
+      renderFrame();
+    });
+
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.speedMultiplier = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          b.className = 'speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        });
+        btn.className = 'speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white shadow transition';
+        if (!state.isPlaying) renderFrame();
+      });
+    });
+
+    document.querySelectorAll('.fit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!state.activity) return;
+        const targetSec = parseFloat(btn.dataset.fit);
+        state.speedMultiplier = Math.max(1, state.activity.totalTime / targetSec);
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          b.className = 'speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        });
+        showToast(`Kecepatan diatur ke ${Math.round(state.speedMultiplier)}x (durasi video ~${targetSec} detik).`, 'info');
+        if (!state.isPlaying) renderFrame();
+      });
+    });
+
+    document.getElementById('inputTitle').addEventListener('input', (e) => {
+      state.title = e.target.value || 'Activity';
+      if (!state.isPlaying) renderFrame();
+    });
+
+    document.getElementById('selectSport').addEventListener('change', (e) => {
+      state.sport = e.target.value;
+      if (!state.isPlaying) renderFrame();
+    });
+
+    document.getElementById('selectMapStyle').addEventListener('change', (e) => {
+      state.mapStyle = e.target.value;
+      renderFrame();
+    });
+
+    document.getElementById('selectCameraMode').addEventListener('change', (e) => {
+      state.cameraMode = e.target.value;
+      renderFrame();
+    });
+
+    document.getElementById('selectResolution').addEventListener('change', (e) => {
+      const [w, h] = e.target.value.split('x').map(Number);
+      state.width = w;
+      state.height = h;
+      canvas.width = w;
+      canvas.height = h;
+      renderFrame();
+    });
+
+    document.getElementById('btnExportVideo').addEventListener('click', startVideoExport);
+    document.getElementById('btnCancelExport').addEventListener('click', cancelVideoExport);
+
+    // =========================================================================
+    // 13. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('load', () => {
+      const demo = createJakartaDemoActivity();
+      loadActivityIntoStudio(demo, 'Jakarta - Recovery');
+    });
+  </script>
+</body>
+</html>
