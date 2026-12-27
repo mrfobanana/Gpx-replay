@@ -3,26 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FIT Replay Studio — HD Telemetry Map & Video Exporter</title>
-  <!-- Tailwind CSS for Studio UI -->
+  <title>FIT Replay Studio Pro — 3D Terrain & IG/TikTok MP4 Exporter</title>
+
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Inter Font for Crisp UI & Canvas Typography -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- MapLibre GL JS v4.7.1 for 3D Terrain & Vector/Raster Map -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #090d16;
+      background-color: #070b14;
       color: #f8fafc;
     }
-    /* Custom subtle scrollbars */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #0f172a; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
 
-    /* Custom range slider */
     input[type="range"] {
       -webkit-appearance: none;
       appearance: none;
@@ -41,75 +46,327 @@
       height: 16px;
       border-radius: 50%;
       background: #f97316;
-      border: 2px solid #fff;
+      border: 2px solid #ffffff;
       margin-top: -5px;
-      box-shadow: 0 0 10px rgba(249, 115, 22, 0.6);
+      box-shadow: 0 0 10px rgba(249, 115, 22, 0.65);
       transition: transform 0.15s ease;
     }
     input[type="range"]::-webkit-slider-thumb:hover {
       transform: scale(1.15);
     }
+
+    /* Hidden 1080x1920 MapLibre Render Host (offscreen but active WebGL) */
+    #maplibreHost {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 1080px;
+      height: 1920px;
+      pointer-events: none;
+      z-index: -1;
+      overflow: hidden;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-orange-500/30 selection:text-orange-200">
 
+  <!-- Offscreen 1080x1920 MapLibre GL JS Host -->
+  <div id="maplibreHost"></div>
+
   <!-- Top Navigation Bar -->
-  <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+  <header class="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/25 shrink-0">
           <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
           </svg>
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">FIT Replay Studio</h1>
-          <p class="text-[11px] text-slate-400 font-medium">Garmin / Strava .FIT Telemetry & HD Reels Exporter</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">FIT Replay Studio Pro</h1>
+            <span class="px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">3D + MP4</span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-medium">3D Terrain Telemetry & Instagram Reels / TikTok 1080p Exporter</p>
         </div>
       </div>
+
       <div class="flex items-center gap-2">
-        <span id="headerStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Demo Loaded
+        <span id="encoderBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-900 text-slate-300 border border-slate-700/80">
+          <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+          Memeriksa Encoder...
         </span>
       </div>
     </div>
   </header>
 
-  <!-- Main Workspace Grid -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-    <!-- LEFT: HD Canvas Preview & Playback Controls -->
-    <section class="lg:col-span-7 xl:col-span-7 flex flex-col items-center gap-4">
-      <!-- Canvas Stage -->
-      <div class="w-full flex justify-center items-center bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3 sm:p-5 shadow-2xl relative overflow-hidden">
-        <div class="relative flex items-center justify-center w-full" style="max-height: 74vh;">
-          <canvas id="studioCanvas" width="1080" height="1920"
-            class="rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.75)] border border-slate-700/50 bg-slate-950 max-w-full max-h-[72vh] w-auto h-auto object-contain">
-          </canvas>
+    <!-- LEFT SIDEBAR: Controls (Scrollable on desktop) -->
+    <aside class="lg:col-span-5 xl:col-span-5 space-y-4 order-2 lg:order-1">
 
-          <!-- Recording Overlay Indicator (DOM only, NOT captured on canvas) -->
-          <div id="recordingOverlay" class="hidden absolute top-4 left-1/2 -translate-x-1/2 bg-red-600/95 text-white px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase flex items-center gap-2 shadow-lg backdrop-blur-sm">
-            <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
-            <span id="recordingOverlayText">MEREKAM VIDEO HD... 0%</span>
+      <!-- 1. File Upload & Demo Datasets -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+            1. File Aktivitas (.FIT / .GPX / .TCX)
+          </h2>
+        </div>
+
+        <label id="dropZone" for="fileInput"
+          class="flex flex-col items-center justify-center w-full p-4 border-2 border-dashed border-slate-700 hover:border-orange-500/70 rounded-xl bg-slate-950/60 hover:bg-slate-900/80 cursor-pointer transition group text-center">
+          <svg class="w-7 h-7 text-slate-400 group-hover:text-orange-400 mb-1.5 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+          <p class="text-xs sm:text-sm font-semibold text-slate-200">Klik atau tarik file <span class="text-orange-400">.FIT</span> ke sini</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">100% lokal di browser (privasi aman, tanpa upload server)</p>
+          <input id="fileInput" type="file" accept=".fit,.gpx,.tcx" class="hidden" />
+        </label>
+
+        <!-- Built-in Demo Buttons -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnDemoMountain"
+            class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition text-left">
+            <div class="flex items-center gap-1.5">
+              <span>⛰️</span>
+              <span>Demo Trail 3D</span>
+            </div>
+            <div class="text-[10px] text-emerald-400/80 font-medium mt-0.5">Gn. Gede • 12.4km (+890m)</div>
+          </button>
+          <button id="btnDemoJakarta"
+            class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-bold transition text-left">
+            <div class="flex items-center gap-1.5">
+              <span>🏙️</span>
+              <span>Demo Jakarta</span>
+            </div>
+            <div class="text-[10px] text-sky-400/80 font-medium mt-0.5">Recovery • 5.3km (Flat)</div>
+          </button>
+        </div>
+
+        <!-- Parsed Stats Summary -->
+        <div class="grid grid-cols-4 gap-1.5 text-center">
+          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">GPS</div>
+            <div id="statPoints" class="text-xs font-bold text-white mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">Jarak</div>
+            <div id="statDist" class="text-xs font-bold text-orange-400 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">HR Avg</div>
+            <div id="statHR" class="text-xs font-bold text-rose-400 mt-0.5">-</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">Elev Gain</div>
+            <div id="statElev" class="text-xs font-bold text-emerald-400 mt-0.5">-</div>
           </div>
         </div>
       </div>
 
-      <!-- Playback Controls Card -->
-      <div class="w-full bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
-        <!-- Timeline Scrubber -->
+      <!-- 2. Map Mode (2D / 3D Terrain) & Camera Controls -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            2. Peta 2D & 3D Terrain
+          </h2>
+          <!-- 2D / 3D Segmented Toggle -->
+          <div class="inline-flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button id="btnMode2D" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">2D Peta</button>
+            <button id="btnMode3D" class="px-3 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white shadow transition">3D Terrain</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Gaya Peta (CORS Aman)</label>
+            <select id="selectMapStyle"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:border-orange-500 transition">
+              <option value="satellite">Satellite 3D (Esri Imagery)</option>
+              <option value="voyager">Street Clean (Carto Voyager)</option>
+              <option value="dark">Dark Tactical (Carto Dark)</option>
+              <option value="positron">Light Minimal (Carto Positron)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Mode Kamera</label>
+            <select id="selectCameraMode"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:border-orange-500 transition">
+              <option value="follow3d">3D Follow (Drone Chase)</option>
+              <option value="orbit3d">3D Orbit (Overview Gunung)</option>
+              <option value="topdown">2D Top-Down (Utara)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 3D Sliders -->
+        <div id="terrainControlsBox" class="grid grid-cols-2 gap-3 pt-1">
+          <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5">
+            <div class="flex justify-between text-[11px] mb-1.5">
+              <span class="text-slate-400 font-semibold">Tinggi Gunung</span>
+              <span id="valExaggeration" class="font-mono font-bold text-orange-400">1.5x</span>
+            </div>
+            <input id="sliderExaggeration" type="range" min="1.0" max="2.5" step="0.1" value="1.5" class="w-full" />
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5">
+            <div class="flex justify-between text-[11px] mb-1.5">
+              <span class="text-slate-400 font-semibold">Sudut Kamera</span>
+              <span id="valPitch" class="font-mono font-bold text-orange-400">60°</span>
+            </div>
+            <input id="sliderPitch" type="range" min="35" max="72" step="1" value="60" class="w-full" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. HUD & IG/TikTok Safe Zone -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+          3. Tampilan HUD & Safe Zone IG/TikTok
+        </h2>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Judul Aktivitas</label>
+            <input id="inputTitle" type="text" value="Gunung Gede Trail"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:border-orange-500 transition" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Tipe</label>
+            <select id="selectSport"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:border-orange-500 transition">
+              <option value="TRAIL">TRAIL</option>
+              <option value="RUN">RUN</option>
+              <option value="RIDE">RIDE</option>
+              <option value="HIKE">HIKE</option>
+              <option value="WALK">WALK</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- IG / TikTok Safe Zone Toggles -->
+        <div class="space-y-2 pt-1">
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 cursor-pointer hover:border-slate-700 transition">
+            <div>
+              <div class="text-xs font-bold text-white">Layout Aman IG Reels / TikTok</div>
+              <div class="text-[10px] text-slate-400">Geser HUD agar tidak tertutup caption & tombol kanan</div>
+            </div>
+            <input id="toggleSafeZoneLayout" type="checkbox" checked class="w-4 h-4 accent-orange-500 rounded cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 cursor-pointer hover:border-slate-700 transition">
+            <div>
+              <div class="text-xs font-bold text-white">Tampilkan Panduan Safe Zone (Preview Saja)</div>
+              <div class="text-[10px] text-slate-400">Garis merah area UI TikTok/IG (otomatis hilang saat ekspor)</div>
+            </div>
+            <input id="toggleSafeZoneGuide" type="checkbox" class="w-4 h-4 accent-rose-500 rounded cursor-pointer" />
+          </label>
+        </div>
+      </div>
+
+      <!-- 4. Export Video HD MP4 (IG Reels / TikTok) -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            4. Ekspor MP4 HD (IG Reels / TikTok)
+          </h2>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">1080×1920 • 9:16</span>
+        </div>
+
+        <!-- Auto-Fit Duration Presets -->
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1.5">Durasi Video Reels/TikTok</label>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button data-fit="15" class="fit-btn py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-sky-400 hover:bg-slate-800 transition">15s</button>
+            <button data-fit="30" class="fit-btn py-1.5 rounded-lg text-xs font-bold bg-orange-500/20 border border-orange-500/50 text-orange-300 transition">30s Ideal</button>
+            <button data-fit="45" class="fit-btn py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-sky-400 hover:bg-slate-800 transition">45s</button>
+            <button data-fit="60" class="fit-btn py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-sky-400 hover:bg-slate-800 transition">60s</button>
+          </div>
+        </div>
+
+        <!-- FPS & Bitrate -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Frame Rate</label>
+            <select id="selectFPS"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:border-orange-500">
+              <option value="30">30 FPS (Standar IG/TikTok)</option>
+              <option value="60">60 FPS (Ultra Halus)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Kualitas Bitrate</label>
+            <select id="selectBitrate"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:border-orange-500">
+              <option value="10000000">10 Mbps (High HD)</option>
+              <option value="8000000">8 Mbps (Balanced)</option>
+              <option value="12000000">12 Mbps (Ultra)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Export Button -->
+        <button id="btnExportMP4"
+          class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-rose-500 hover:brightness-110 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+          <span>Ekspor Video MP4 HD (IG / TikTok)</span>
+        </button>
+
+        <!-- Progress Panel -->
+        <div id="exportProgressBox" class="hidden space-y-2 bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs">
+            <span id="exportStatusText" class="font-bold text-orange-400">Menyiapkan peta...</span>
+            <span id="exportPercentText" class="font-mono font-bold text-white">0%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="exportProgressBar" class="h-full bg-gradient-to-r from-orange-500 to-rose-500 transition-all duration-100" style="width: 0%"></div>
+          </div>
+          <div id="exportMetaText" class="text-[11px] text-slate-400 font-mono">Frame 0 / 0 • Menghitung estimasi...</div>
+          <button id="btnCancelExport" class="w-full py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-bold border border-red-500/30 transition">
+            Batalkan Ekspor
+          </button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- RIGHT/CENTER STAGE: 9:16 Phone Preview & Playback Controls -->
+    <section class="lg:col-span-7 xl:col-span-7 flex flex-col items-center gap-4 order-1 lg:order-2 lg:sticky lg:top-20">
+
+      <!-- Phone Preview Frame -->
+      <div class="w-full flex justify-center items-center bg-slate-900/50 border border-slate-800/80 rounded-3xl p-3 sm:p-5 shadow-2xl relative">
+        <div class="relative flex items-center justify-center" style="max-height: 75vh;">
+          <canvas id="exportCanvas" width="1080" height="1920"
+            class="rounded-[28px] shadow-[0_24px_70px_rgba(0,0,0,0.85)] border-[3px] border-slate-700/70 bg-slate-950 max-w-full max-h-[73vh] w-auto h-auto object-contain">
+          </canvas>
+
+          <!-- Live Recording Pill (DOM only, not recorded) -->
+          <div id="recordingPill" class="hidden absolute top-4 left-1/2 -translate-x-1/2 bg-red-600/95 text-white px-4 py-1.5 rounded-full text-xs font-extrabold tracking-wider uppercase flex items-center gap-2 shadow-xl backdrop-blur-sm whitespace-nowrap">
+            <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+            <span id="recordingPillText">MERENDER MP4... 0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback & Speed Bar -->
+      <div class="w-full bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+        <!-- Scrubber -->
         <div class="flex items-center gap-3">
           <span id="uiCurrentTime" class="text-xs font-mono font-bold text-orange-400 w-12 text-right">00:00</span>
           <input id="timelineSlider" type="range" min="0" max="1000" value="0" class="flex-1" />
           <span id="uiTotalTime" class="text-xs font-mono font-semibold text-slate-400 w-12">00:00</span>
         </div>
 
-        <!-- Transport & Speed Row -->
-        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <!-- Play / Pause / Restart -->
+        <!-- Transport + Speed Buttons -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
           <div class="flex items-center gap-2">
-            <button id="btnPlayPause" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold text-sm flex items-center gap-2 transition shadow-lg shadow-orange-500/20">
+            <button id="btnPlayPause" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition shadow-lg shadow-orange-500/20">
               <svg id="iconPlay" class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
               <svg id="iconPause" class="w-4 h-4 fill-current hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
               <span id="textPlayPause">Play</span>
@@ -121,340 +378,157 @@
             </button>
           </div>
 
-          <!-- Speed Presets -->
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-semibold text-slate-400 uppercase mr-1">Speed:</span>
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="text-[10px] font-bold text-slate-400 uppercase mr-1">Speed:</span>
             <button data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">1x</button>
             <button data-speed="5" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">5x</button>
             <button data-speed="10" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">10x</button>
             <button data-speed="25" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">25x</button>
-            <button data-speed="50" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white shadow transition">50x</button>
+            <button data-speed="50" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">50x</button>
             <button data-speed="100" class="speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">100x</button>
           </div>
         </div>
-
-        <!-- Reels Auto-Fit Duration Row -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-          <span class="text-[11px] text-slate-400 font-medium">Auto-fit durasi video Reels/Shorts:</span>
-          <div class="flex items-center gap-1.5">
-            <button data-fit="15" class="fit-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-sky-400 border border-slate-700/80 transition">Fit 15s</button>
-            <button data-fit="30" class="fit-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-sky-400 border border-slate-700/80 transition">Fit 30s</button>
-            <button data-fit="60" class="fit-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-sky-400 border border-slate-700/80 transition">Fit 60s</button>
-          </div>
-        </div>
       </div>
+
     </section>
-
-    <!-- RIGHT: Studio Controls Sidebar -->
-    <aside class="lg:col-span-5 xl:col-span-5 space-y-4">
-
-      <!-- 1. File Upload Card -->
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-white flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-orange-500"></span>
-            1. Muat File Aktivitas
-          </h2>
-          <button id="btnLoadDemo" class="text-xs font-semibold text-orange-400 hover:text-orange-300 underline underline-offset-2 transition">
-            Muat Demo Jakarta
-          </button>
-        </div>
-
-        <!-- Drag & Drop Zone -->
-        <label id="dropZone" for="fileInput"
-          class="flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-700 hover:border-orange-500/70 rounded-xl bg-slate-950/60 hover:bg-slate-900/80 cursor-pointer transition group text-center">
-          <svg class="w-8 h-8 text-slate-400 group-hover:text-orange-400 mb-2 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
-          </svg>
-          <p class="text-sm font-semibold text-slate-200">Klik atau tarik file <span class="text-orange-400">.FIT</span> ke sini</p>
-          <p class="text-xs text-slate-500 mt-0.5">Mendukung Garmin/Strava .FIT (biner), .GPX, & .TCX</p>
-          <input id="fileInput" type="file" accept=".fit,.gpx,.tcx" class="hidden" />
-        </label>
-
-        <!-- Parsed File Stats -->
-        <div id="fileStatsBox" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
-          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400 uppercase font-semibold">Titik GPS</div>
-            <div id="statPoints" class="text-xs font-bold text-white mt-0.5">-</div>
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400 uppercase font-semibold">Jarak</div>
-            <div id="statDist" class="text-xs font-bold text-orange-400 mt-0.5">-</div>
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400 uppercase font-semibold">HR Data</div>
-            <div id="statHR" class="text-xs font-bold text-emerald-400 mt-0.5">-</div>
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800/80 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400 uppercase font-semibold">Elevasi</div>
-            <div id="statElev" class="text-xs font-bold text-sky-400 mt-0.5">-</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. Customization Card -->
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
-        <h2 class="text-sm font-bold text-white flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-sky-500"></span>
-          2. Kustomisasi Tampilan & Peta
-        </h2>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
-            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Judul Aktivitas</label>
-            <input id="inputTitle" type="text" value="Jakarta - Recovery"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Tipe</label>
-            <select id="selectSport"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
-              <option value="RUN">RUN</option>
-              <option value="RIDE">RIDE</option>
-              <option value="WALK">WALK</option>
-              <option value="HIKE">HIKE</option>
-              <option value="TRAIL">TRAIL</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Gaya Peta</label>
-            <select id="selectMapStyle"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
-              <option value="voyager">CartoDB Voyager (Default)</option>
-              <option value="positron">CartoDB Positron Light</option>
-              <option value="dark">CartoDB Dark Matter</option>
-              <option value="osm">OpenStreetMap Standard</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Mode Kamera</label>
-            <select id="selectCameraMode"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
-              <option value="overview">Overview (Seluruh Rute)</option>
-              <option value="follow">Follow Runner (Zoom Dinamis)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. Export Video HD Card -->
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3.5">
-        <h2 class="text-sm font-bold text-white flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          3. Ekspor Video HD
-        </h2>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Resolusi</label>
-            <select id="selectResolution"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
-              <option value="1080x1920">1080×1920 (Full HD 9:16)</option>
-              <option value="720x1280">720×1280 (HD 9:16)</option>
-              <option value="1080x1080">1080×1080 (Square 1:1)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Frame Rate</label>
-            <select id="selectFPS"
-              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-orange-500 transition">
-              <option value="30">30 FPS (Stabil)</option>
-              <option value="60">60 FPS (Ultra Halus)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Export Action Buttons -->
-        <div class="pt-1 flex flex-col gap-2">
-          <button id="btnExportVideo"
-            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-            </svg>
-            <span>Ekspor Video HD Sekarang</span>
-          </button>
-
-          <!-- Progress & Cancel (visible during export) -->
-          <div id="exportProgressContainer" class="hidden space-y-2 bg-slate-950/90 border border-slate-800 rounded-xl p-3">
-            <div class="flex items-center justify-between text-xs">
-              <span id="exportStatusText" class="font-semibold text-orange-400">Menyiapkan peta...</span>
-              <span id="exportPercentText" class="font-mono font-bold text-white">0%</span>
-            </div>
-            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-              <div id="exportProgressBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-150" style="width: 0%"></div>
-            </div>
-            <button id="btnCancelExport" class="w-full py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-bold border border-red-500/30 transition">
-              Batalkan Ekspor
-            </button>
-          </div>
-        </div>
-        <p class="text-[11px] text-slate-500 leading-relaxed">
-          Video direkam langsung dari HD Canvas (10 Mbps) dengan format <code class="text-slate-300">.mp4</code> atau <code class="text-slate-300">.webm</code> otomatis sesuai dukungan browser Anda.
-        </p>
-      </div>
-
-    </aside>
   </main>
 
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <script>
-    /*************************************************************************
-     * FIT REPLAY STUDIO — CORE ENGINE
-     * 100% Pure JavaScript: Native .FIT Binary Parser, GPX/TCX Parser,
-     * Web Mercator Tile Engine, High-Res Canvas HUD Renderer, & Video Exporter
-     *************************************************************************/
+    /***************************************************************************
+     * FIT REPLAY STUDIO PRO — COMPLETE CLIENT-SIDE ENGINE
+     * - Native Binary .FIT + .GPX + .TCX Parser
+     * - MapLibre GL JS v4.7.1 3D Terrain (AWS Terrarium DEM) + 2D Fallback
+     * - 1080x1920 Vertical HUD with IG Reels / TikTok Safe Zones
+     * - WebCodecs H.264 + mp4-muxer v5.2.2 True MP4 Exporter + MediaRecorder Fallback
+     ***************************************************************************/
 
     // =========================================================================
-    // 1. GLOBAL STATE & CONFIGURATION
+    // 1. CONFIGURATION & GLOBAL STATE
     // =========================================================================
-    const MAP_STYLES = {
-      voyager: {
-        name: 'CartoDB Voyager',
-        url: (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}@2x.png`,
-        bg: '#e5e7eb',
-        grid: 'rgba(148,163,184,0.25)',
-        attr: 'Map data © OpenStreetMap & CARTO'
+    const BASEMAP_CONFIGS = {
+      satellite: {
+        name: 'Esri Satellite',
+        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+        fallbackUrl: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+        bg: '#0f172a',
+        attr: 'Imagery © Esri • DEM © AWS Terrarium'
       },
-      positron: {
-        name: 'CartoDB Positron',
-        url: (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/light_all/${z}/${x}/${y}@2x.png`,
-        bg: '#f1f5f9',
-        grid: 'rgba(148,163,184,0.2)',
-        attr: 'Map data © OpenStreetMap & CARTO'
+      voyager: {
+        name: 'Carto Voyager',
+        tiles: ['https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'],
+        fallbackUrl: (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`,
+        bg: '#e5e7eb',
+        attr: 'Map © OpenStreetMap & CARTO'
       },
       dark: {
-        name: 'CartoDB Dark Matter',
-        url: (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/dark_all/${z}/${x}/${y}@2x.png`,
-        bg: '#0f172a',
-        grid: 'rgba(51,65,85,0.4)',
-        attr: 'Map data © OpenStreetMap & CARTO'
+        name: 'Carto Dark',
+        tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'],
+        fallbackUrl: (z, x, y) => `https://a.basemaps.cartocdn.com/dark_all/${z}/${x}/${y}.png`,
+        bg: '#090d16',
+        attr: 'Map © OpenStreetMap & CARTO'
       },
-      osm: {
-        name: 'OpenStreetMap',
-        url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
-        bg: '#e5e7eb',
-        grid: 'rgba(148,163,184,0.25)',
-        attr: 'Map data © OpenStreetMap contributors'
+      positron: {
+        name: 'Carto Positron',
+        tiles: ['https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'],
+        fallbackUrl: (z, x, y) => `https://a.basemaps.cartocdn.com/light_all/${z}/${x}/${y}.png`,
+        bg: '#f1f5f9',
+        attr: 'Map © OpenStreetMap & CARTO'
       }
     };
 
     const state = {
-      activity: null,          // Processed activity object
+      activity: null,
       isPlaying: false,
-      currentTime: 0,          // Current elapsed seconds in activity
-      speedMultiplier: 50,     // Playback speed (e.g., 50x)
-      mapStyle: 'voyager',
-      cameraMode: 'overview',  // 'overview' | 'follow'
-      title: 'Jakarta - Recovery',
-      sport: 'RUN',
-      width: 1080,
-      height: 1920,
+      currentTime: 0,
+      speedMultiplier: 180,
+      targetVideoSec: 30,       // Default 30s ideal Reels/TikTok duration
+      mapMode: '3d',            // '3d' | '2d'
+      mapStyle: 'satellite',    // 'satellite' | 'voyager' | 'dark' | 'positron'
+      cameraMode: 'follow3d',   // 'follow3d' | 'orbit3d' | 'topdown'
+      terrainExaggeration: 1.5,
+      cameraPitch: 60,
+      safeZoneLayout: true,
+      showSafeZoneGuide: false,
+      title: 'Gunung Gede Trail',
+      sport: 'TRAIL',
       lastFrameTs: 0,
+      smoothedBearing: 0,
       isExporting: false,
-      mediaRecorder: null,
-      recordedChunks: []
+      cancelExportFlag: false,
+      webglReady: false,
+      webcodecsH264Profile: null
     };
 
-    const tileCache = new Map(); // key: `${style}_${z}_${x}_${y}` -> HTMLImageElement | 'loading' | 'error'
-
-    // DOM Elements
-    const canvas = document.getElementById('studioCanvas');
-    const ctx = canvas.getContext('2d');
+    const exportCanvas = document.getElementById('exportCanvas');
+    const ctx = exportCanvas.getContext('2d');
     const timelineSlider = document.getElementById('timelineSlider');
     const uiCurrentTime = document.getElementById('uiCurrentTime');
     const uiTotalTime = document.getElementById('uiTotalTime');
-    const btnPlayPause = document.getElementById('btnPlayPause');
-    const iconPlay = document.getElementById('iconPlay');
-    const iconPause = document.getElementById('iconPause');
-    const textPlayPause = document.getElementById('textPlayPause');
+
+    let map = null;
+    let mapStyleLoaded = false;
+    let lastGeoJsonIndex = -1;
+    const fallbackTileCache = new Map();
 
     // =========================================================================
-    // 2. TOAST NOTIFICATION SYSTEM (No alert() / confirm())
+    // 2. TOAST NOTIFICATION SYSTEM
     // =========================================================================
     function showToast(message, type = 'info') {
       const container = document.getElementById('toastContainer');
-      const colors = {
-        info: 'bg-slate-900 border-slate-700 text-slate-100',
+      const styles = {
+        info: 'bg-slate-900/95 border-slate-700 text-slate-100',
         success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
         error: 'bg-red-950/95 border-red-500/40 text-red-200',
         warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200'
       };
       const el = document.createElement('div');
-      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-semibold backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
       el.textContent = message;
       container.appendChild(el);
-      requestAnimationFrame(() => {
-        el.classList.remove('translate-y-2', 'opacity-0');
-      });
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
       setTimeout(() => {
         el.classList.add('opacity-0', 'translate-y-2');
         setTimeout(() => el.remove(), 300);
-      }, 4000);
+      }, 4200);
     }
 
     // =========================================================================
-    // 3. PURE JAVASCRIPT NATIVE .FIT BINARY PARSER
+    // 3. PURE JS BINARY .FIT + .GPX + .TCX PARSERS
     // =========================================================================
-    const FIT_EPOCH_OFFSET = 631065600; // Seconds between 1970-01-01 and 1989-12-31
+    const FIT_EPOCH_OFFSET = 631065600;
     const SEMICIRCLES_TO_DEG = 180 / 2147483648;
+    const FIT_SPORT_MAP = { 0: 'WORKOUT', 1: 'RUN', 2: 'RIDE', 5: 'SWIM', 11: 'WALK', 17: 'HIKE' };
 
-    const FIT_SPORT_MAP = {
-      0: 'WORKOUT', 1: 'RUN', 2: 'RIDE', 5: 'SWIM', 11: 'WALK', 17: 'HIKE'
-    };
-
-    function readFitFieldValue(view, offset, size, baseType, littleEndian) {
+    function readFitField(view, offset, size, baseType, littleEndian) {
       const baseNum = baseType & 0x1F;
       try {
         switch (baseNum) {
-          case 0: // enum
-          case 2: // uint8
-          case 10: // uint8z
-            return view.getUint8(offset);
-          case 1: // sint8
-            return view.getInt8(offset);
-          case 3: // sint16
-            return size >= 2 ? view.getInt16(offset, littleEndian) : null;
-          case 4: // uint16
-          case 11: // uint16z
-            return size >= 2 ? view.getUint16(offset, littleEndian) : null;
-          case 5: // sint32
-            return size >= 4 ? view.getInt32(offset, littleEndian) : null;
-          case 6: // uint32
-          case 12: // uint32z
-            return size >= 4 ? view.getUint32(offset, littleEndian) : null;
-          case 8: // float32
-            return size >= 4 ? view.getFloat32(offset, littleEndian) : null;
-          case 9: // float64
-            return size >= 8 ? view.getFloat64(offset, littleEndian) : null;
-          default:
-            return null;
+          case 0: case 2: case 10: return view.getUint8(offset);
+          case 1: return view.getInt8(offset);
+          case 3: return size >= 2 ? view.getInt16(offset, littleEndian) : null;
+          case 4: case 11: return size >= 2 ? view.getUint16(offset, littleEndian) : null;
+          case 5: return size >= 4 ? view.getInt32(offset, littleEndian) : null;
+          case 6: case 12: return size >= 4 ? view.getUint32(offset, littleEndian) : null;
+          case 8: return size >= 4 ? view.getFloat32(offset, littleEndian) : null;
+          case 9: return size >= 8 ? view.getFloat64(offset, littleEndian) : null;
+          default: return null;
         }
-      } catch (e) {
+      } catch {
         return null;
       }
     }
 
     function parseFIT(arrayBuffer) {
       const view = new DataView(arrayBuffer);
-      if (arrayBuffer.byteLength < 14) {
-        throw new Error('File terlalu kecil untuk menjadi file .FIT yang valid.');
-      }
-
+      if (arrayBuffer.byteLength < 14) throw new Error('File terlalu kecil untuk .FIT.');
       const headerSize = view.getUint8(0);
       if (headerSize < 12) throw new Error('Header .FIT tidak valid.');
 
-      // Validate ".FIT" ASCII signature at bytes 8..11
-      const sig = String.fromCharCode(
-        view.getUint8(8), view.getUint8(9), view.getUint8(10), view.getUint8(11)
-      );
-      if (sig !== '.FIT') {
-        throw new Error('Signature .FIT tidak ditemukan. Pastikan ini file Garmin/Strava .FIT asli.');
-      }
+      const sig = String.fromCharCode(view.getUint8(8), view.getUint8(9), view.getUint8(10), view.getUint8(11));
+      if (sig !== '.FIT') throw new Error('Signature .FIT tidak ditemukan.');
 
       const dataSize = view.getUint32(4, true);
       const dataEnd = Math.min(headerSize + dataSize, arrayBuffer.byteLength);
@@ -468,71 +542,63 @@
       while (offset < dataEnd) {
         const header = view.getUint8(offset++);
 
-        // 1. Compressed Timestamp Header Message (bit 7 == 1)
+        // Compressed Timestamp Header
         if ((header & 0x80) !== 0) {
           const localMsgType = (header >> 5) & 0x03;
           const timeOffset = header & 0x1F;
           const def = localDefs[localMsgType];
           if (!def) break;
 
-          // Update rolling timestamp
           const prevLow = lastTimestamp & 0x1F;
-          if (timeOffset >= prevLow) {
-            lastTimestamp = (lastTimestamp & ~0x1F) + timeOffset;
-          } else {
-            lastTimestamp = (lastTimestamp & ~0x1F) + 32 + timeOffset;
-          }
+          lastTimestamp = timeOffset >= prevLow
+            ? (lastTimestamp & ~0x1F) + timeOffset
+            : (lastTimestamp & ~0x1F) + 32 + timeOffset;
 
           const msgObj = { _timestamp: lastTimestamp };
           for (const f of def.fields) {
             if (offset + f.size > dataEnd) break;
-            msgObj[f.num] = readFitFieldValue(view, offset, f.size, f.baseType, def.littleEndian);
+            msgObj[f.num] = readFitField(view, offset, f.size, f.baseType, def.littleEndian);
             offset += f.size;
           }
-          // Skip developer data fields
           offset += def.devDataSize;
-
           if (def.globalMsgNum === 20) records.push(msgObj);
           else if (def.globalMsgNum === 18) session = { ...session, ...msgObj };
           continue;
         }
 
-        // 2. Definition Message (bit 6 == 1)
+        // Definition Message
         if ((header & 0x40) !== 0) {
           const localMsgType = header & 0x0F;
           const hasDevData = (header & 0x20) !== 0;
-
           offset += 1; // reserved
-          const arch = view.getUint8(offset++);
-          const littleEndian = arch === 0;
+          const littleEndian = view.getUint8(offset++) === 0;
           const globalMsgNum = view.getUint16(offset, littleEndian);
           offset += 2;
           const numFields = view.getUint8(offset++);
 
           const fields = [];
           for (let i = 0; i < numFields; i++) {
-            const num = view.getUint8(offset++);
-            const size = view.getUint8(offset++);
-            const baseType = view.getUint8(offset++);
-            fields.push({ num, size, baseType });
+            fields.push({
+              num: view.getUint8(offset++),
+              size: view.getUint8(offset++),
+              baseType: view.getUint8(offset++)
+            });
           }
 
           let devDataSize = 0;
           if (hasDevData) {
             const numDevFields = view.getUint8(offset++);
             for (let i = 0; i < numDevFields; i++) {
-              offset += 1; // field_number
-              const devSize = view.getUint8(offset++);
-              offset += 1; // developer_data_index
-              devDataSize += devSize;
+              offset += 1;
+              devDataSize += view.getUint8(offset++);
+              offset += 1;
             }
           }
-
           localDefs[localMsgType] = { globalMsgNum, littleEndian, fields, devDataSize };
           continue;
         }
 
-        // 3. Normal Data Message
+        // Normal Data Message
         const localMsgType = header & 0x0F;
         const def = localDefs[localMsgType];
         if (!def) break;
@@ -540,30 +606,20 @@
         const msgObj = {};
         for (const f of def.fields) {
           if (offset + f.size > dataEnd) break;
-          msgObj[f.num] = readFitFieldValue(view, offset, f.size, f.baseType, def.littleEndian);
+          msgObj[f.num] = readFitField(view, offset, f.size, f.baseType, def.littleEndian);
           offset += f.size;
         }
-        // Accurately skip developer data bytes
         offset += def.devDataSize;
 
-        if (msgObj[253] != null && msgObj[253] !== 0xFFFFFFFF) {
-          lastTimestamp = msgObj[253];
-        }
-
-        if (def.globalMsgNum === 20) {
-          records.push(msgObj);
-        } else if (def.globalMsgNum === 18) {
-          session = { ...session, ...msgObj };
-        }
+        if (msgObj[253] != null && msgObj[253] !== 0xFFFFFFFF) lastTimestamp = msgObj[253];
+        if (def.globalMsgNum === 20) records.push(msgObj);
+        else if (def.globalMsgNum === 18) session = { ...session, ...msgObj };
       }
 
-      // Convert raw FIT records into standardized trackpoints
       const rawPoints = [];
       for (const r of records) {
-        const latRaw = r[0];
-        const lonRaw = r[1];
+        const latRaw = r[0], lonRaw = r[1];
         if (latRaw == null || lonRaw == null || latRaw === 0x7FFFFFFF || lonRaw === 0x7FFFFFFF) continue;
-
         const lat = latRaw * SEMICIRCLES_TO_DEG;
         const lon = lonRaw * SEMICIRCLES_TO_DEG;
         if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) continue;
@@ -571,85 +627,59 @@
         const tsRaw = r[253] ?? r._timestamp;
         const timestamp = tsRaw ? (tsRaw + FIT_EPOCH_OFFSET) * 1000 : null;
 
-        // Prefer enhanced_altitude (78), fallback to altitude (2)
         let alt = null;
         if (r[78] != null && r[78] !== 0xFFFFFFFF) alt = r[78] / 5 - 500;
         else if (r[2] != null && r[2] !== 0xFFFF) alt = r[2] / 5 - 500;
 
-        // Prefer enhanced_speed (73), fallback to speed (6)
         let speed = null;
         if (r[73] != null && r[73] !== 0xFFFFFFFF) speed = r[73] / 1000;
         else if (r[6] != null && r[6] !== 0xFFFF) speed = r[6] / 1000;
 
         const hr = (r[3] != null && r[3] !== 255 && r[3] > 20) ? r[3] : null;
+        const cadence = (r[4] != null && r[4] !== 255) ? r[4] : null;
         const dist = (r[5] != null && r[5] !== 0xFFFFFFFF) ? r[5] / 100 : null;
 
-        rawPoints.push({ lat, lon, timestamp, alt, hr, speed, dist });
+        rawPoints.push({ lat, lon, timestamp, alt, hr, speed, dist, cadence });
       }
 
-      if (rawPoints.length < 2) {
-        throw new Error('Tidak ditemukan data koordinat GPS yang cukup di dalam file .FIT.');
-      }
-
-      const sportEnum = session[5];
-      const sport = FIT_SPORT_MAP[sportEnum] || 'RUN';
-      const totalCalories = (session[11] != null && session[11] !== 0xFFFF) ? session[11] : null;
-
+      if (rawPoints.length < 2) throw new Error('Koordinat GPS tidak cukup di file .FIT.');
       return {
         rawPoints,
-        sport,
-        totalCalories,
+        sport: FIT_SPORT_MAP[session[5]] || 'RUN',
+        totalCalories: (session[11] != null && session[11] !== 0xFFFF) ? session[11] : null,
         sourceName: 'FIT Activity'
       };
     }
 
-    // =========================================================================
-    // 4. GPX & TCX XML PARSERS (FALLBACKS)
-    // =========================================================================
     function parseGPX(xmlText) {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(xmlText, 'application/xml');
+      const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
       const trkpts = Array.from(doc.getElementsByTagName('trkpt'));
       if (trkpts.length < 2) throw new Error('File GPX tidak memiliki cukup titik <trkpt>.');
-
       const nameEl = doc.querySelector('trk > name') || doc.querySelector('metadata > name');
-      const rawPoints = [];
 
+      const rawPoints = [];
       for (const pt of trkpts) {
         const lat = parseFloat(pt.getAttribute('lat'));
         const lon = parseFloat(pt.getAttribute('lon'));
         if (isNaN(lat) || isNaN(lon)) continue;
-
         const eleEl = pt.getElementsByTagName('ele')[0];
         const timeEl = pt.getElementsByTagName('time')[0];
-        // Support Garmin gpxtpx:hr or plain hr
         const hrEl = pt.getElementsByTagNameNS('*', 'hr')[0] || pt.getElementsByTagName('hr')[0];
-
         rawPoints.push({
-          lat,
-          lon,
+          lat, lon,
           alt: eleEl ? parseFloat(eleEl.textContent) : null,
           timestamp: timeEl ? Date.parse(timeEl.textContent) : null,
           hr: hrEl ? parseInt(hrEl.textContent, 10) : null,
-          speed: null,
-          dist: null
+          speed: null, dist: null
         });
       }
-
-      return {
-        rawPoints,
-        sport: 'RUN',
-        totalCalories: null,
-        sourceName: nameEl ? nameEl.textContent.trim() : 'GPX Activity'
-      };
+      return { rawPoints, sport: 'RUN', totalCalories: null, sourceName: nameEl ? nameEl.textContent.trim() : 'GPX Activity' };
     }
 
     function parseTCX(xmlText) {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(xmlText, 'application/xml');
+      const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
       const tps = Array.from(doc.getElementsByTagName('Trackpoint'));
       if (tps.length < 2) throw new Error('File TCX tidak memiliki cukup <Trackpoint>.');
-
       const rawPoints = [];
       for (const tp of tps) {
         const pos = tp.getElementsByTagName('Position')[0];
@@ -657,15 +687,12 @@
         const lat = parseFloat(pos.getElementsByTagName('LatitudeDegrees')[0]?.textContent);
         const lon = parseFloat(pos.getElementsByTagName('LongitudeDegrees')[0]?.textContent);
         if (isNaN(lat) || isNaN(lon)) continue;
-
         const timeEl = tp.getElementsByTagName('Time')[0];
         const altEl = tp.getElementsByTagName('AltitudeMeters')[0];
         const distEl = tp.getElementsByTagName('DistanceMeters')[0];
         const hrEl = tp.getElementsByTagName('HeartRateBpm')[0]?.getElementsByTagName('Value')[0];
-
         rawPoints.push({
-          lat,
-          lon,
+          lat, lon,
           alt: altEl ? parseFloat(altEl.textContent) : null,
           timestamp: timeEl ? Date.parse(timeEl.textContent) : null,
           hr: hrEl ? parseInt(hrEl.textContent, 10) : null,
@@ -673,27 +700,23 @@
           dist: distEl ? parseFloat(distEl.textContent) : null
         });
       }
-
-      if (rawPoints.length < 2) throw new Error('Tidak ada koordinat GPS valid di file TCX.');
+      if (rawPoints.length < 2) throw new Error('Koordinat GPS tidak valid di file TCX.');
       return { rawPoints, sport: 'RUN', totalCalories: null, sourceName: 'TCX Activity' };
     }
 
     // =========================================================================
-    // 5. ACTIVITY DATA PROCESSOR & TELEMETRY CALCULATOR
+    // 4. TELEMETRY PROCESSOR & BUILT-IN DEMO DATASETS
     // =========================================================================
     function haversineMeters(lat1, lon1, lat2, lon2) {
       const R = 6371000;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat / 2) ** 2 +
-                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLon / 2) ** 2;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
     function computeBearing(lat1, lon1, lat2, lon2) {
-      const φ1 = lat1 * Math.PI / 180;
-      const φ2 = lat2 * Math.PI / 180;
+      const φ1 = lat1 * Math.PI / 180, φ2 = lat2 * Math.PI / 180;
       const Δλ = (lon2 - lon1) * Math.PI / 180;
       const y = Math.sin(Δλ) * Math.cos(φ2);
       const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
@@ -705,98 +728,54 @@
       const startTimeMs = pts[0].timestamp || Date.now();
       const processed = [];
 
-      let cumDist = 0;
-      let hasHR = false;
-      let hasAlt = false;
+      let cumDist = 0, hasHR = false;
       let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
 
       for (let i = 0; i < pts.length; i++) {
-        const p = pts[i];
-        const prev = i > 0 ? pts[i - 1] : p;
-
-        // Time in seconds from start
+        const p = pts[i], prev = i > 0 ? pts[i - 1] : p;
         let t = p.timestamp != null ? (p.timestamp - startTimeMs) / 1000 : i;
         if (i > 0 && t <= processed[i - 1].t) t = processed[i - 1].t + 0.5;
 
-        // Distance
         const stepDist = i > 0 ? haversineMeters(prev.lat, prev.lon, p.lat, p.lon) : 0;
-        if (p.dist != null && p.dist >= cumDist) {
-          cumDist = p.dist;
-        } else {
-          cumDist += stepDist;
-        }
-
+        cumDist = (p.dist != null && p.dist >= cumDist) ? p.dist : cumDist + stepDist;
         if (p.hr != null) hasHR = true;
-        if (p.alt != null) hasAlt = true;
 
-        minLat = Math.min(minLat, p.lat);
-        maxLat = Math.max(maxLat, p.lat);
-        minLon = Math.min(minLon, p.lon);
-        maxLon = Math.max(maxLon, p.lon);
+        minLat = Math.min(minLat, p.lat); maxLat = Math.max(maxLat, p.lat);
+        minLon = Math.min(minLon, p.lon); maxLon = Math.max(maxLon, p.lon);
 
         processed.push({
-          lat: p.lat,
-          lon: p.lon,
-          t,
-          dist: cumDist,
-          alt: p.alt,
-          hr: p.hr,
-          rawSpeed: p.speed,
-          speed: 0,
-          bearing: 0,
-          grade: 0,
-          gain: 0
+          lat: p.lat, lon: p.lon, t, dist: cumDist,
+          alt: p.alt, hr: p.hr, rawSpeed: p.speed,
+          speed: 0, bearing: 0, grade: 0, gain: 0, color: '#22c55e'
         });
       }
 
-      // Fill missing altitude / HR smoothly
-      let lastAlt = processed.find(p => p.alt != null)?.alt ?? 15;
+      let lastAlt = processed.find(p => p.alt != null)?.alt ?? 20;
       let lastHR = processed.find(p => p.hr != null)?.hr ?? 140;
       for (const p of processed) {
-        if (p.alt == null) p.alt = lastAlt;
-        else lastAlt = p.alt;
-        if (p.hr == null) p.hr = hasHR ? lastHR : null;
-        else lastHR = p.hr;
+        if (p.alt == null) p.alt = lastAlt; else lastAlt = p.alt;
+        if (p.hr == null) p.hr = hasHR ? lastHR : null; else lastHR = p.hr;
       }
 
-      // Compute smoothed speed, bearing, grade, and elevation gain
-      let totalGain = 0;
-      let minAlt = Infinity, maxAlt = -Infinity;
+      let totalGain = 0, minAlt = Infinity, maxAlt = -Infinity;
       let hrSum = 0, hrCount = 0, maxHR = 0;
 
       for (let i = 0; i < processed.length; i++) {
         const p = processed[i];
         minAlt = Math.min(minAlt, p.alt);
         maxAlt = Math.max(maxAlt, p.alt);
+        if (p.hr != null) { hrSum += p.hr; hrCount++; if (p.hr > maxHR) maxHR = p.hr; }
 
-        if (p.hr != null) {
-          hrSum += p.hr;
-          hrCount++;
-          if (p.hr > maxHR) maxHR = p.hr;
-        }
-
-        // Rolling window for smooth speed & bearing
-        const wBack = Math.max(0, i - 3);
-        const wFwd = Math.min(processed.length - 1, i + 3);
+        const wBack = Math.max(0, i - 3), wFwd = Math.min(processed.length - 1, i + 3);
         const dt = processed[wFwd].t - processed[wBack].t;
         const dd = processed[wFwd].dist - processed[wBack].dist;
+        p.speed = (p.rawSpeed != null && p.rawSpeed > 0.2) ? p.rawSpeed : (dt > 0 ? dd / dt : 0);
 
-        if (p.rawSpeed != null && p.rawSpeed > 0.2) {
-          p.speed = p.rawSpeed;
-        } else {
-          p.speed = dt > 0 ? dd / dt : 0;
-        }
-
-        // Bearing
-        const bPrev = processed[Math.max(0, i - 1)];
-        const bNext = processed[Math.min(processed.length - 1, i + 2)];
+        const bPrev = processed[Math.max(0, i - 2)], bNext = processed[Math.min(processed.length - 1, i + 4)];
         if (bPrev.lat !== bNext.lat || bPrev.lon !== bNext.lon) {
           p.bearing = computeBearing(bPrev.lat, bPrev.lon, bNext.lat, bNext.lon);
-        } else if (i > 0) {
-          p.bearing = processed[i - 1].bearing;
-        }
+        } else if (i > 0) p.bearing = processed[i - 1].bearing;
 
-        // Elevation gain & grade
         if (i > 0) {
           const dAlt = p.alt - processed[i - 1].alt;
           if (dAlt > 0.25) totalGain += dAlt;
@@ -805,23 +784,25 @@
 
         const gBack = Math.max(0, i - 5);
         const gDist = p.dist - processed[gBack].dist;
-        const gAlt = p.alt - processed[gBack].alt;
-        p.grade = gDist > 10 ? Math.max(-25, Math.min(25, (gAlt / gDist) * 100)) : 0;
+        p.grade = gDist > 10 ? Math.max(-30, Math.min(30, ((p.alt - processed[gBack].alt) / gDist) * 100)) : 0;
       }
 
       const totalTime = processed[processed.length - 1].t;
       const totalDist = processed[processed.length - 1].dist;
       const avgSpeed = totalTime > 0 ? totalDist / totalTime : 2.5;
-      const avgHR = hrCount > 0 ? Math.round(hrSum / hrCount) : null;
-      const totalCalories = parsed.totalCalories || Math.round((totalDist / 1000) * 65);
+      const fastSpeed = avgSpeed * 1.28;
+      const slowSpeed = avgSpeed * 0.72;
 
-      // Find exact 1 km split markers
+      for (const p of processed) {
+        p.color = getPaceColor(p.speed, slowSpeed, fastSpeed);
+      }
+
+      // KM markers
       const kmMarkers = [];
       let nextKm = 1000;
       for (let i = 1; i < processed.length; i++) {
         while (processed[i].dist >= nextKm) {
-          const p0 = processed[i - 1];
-          const p1 = processed[i];
+          const p0 = processed[i - 1], p1 = processed[i];
           const frac = (p1.dist - p0.dist) > 0 ? (nextKm - p0.dist) / (p1.dist - p0.dist) : 0;
           kmMarkers.push({
             km: nextKm / 1000,
@@ -833,10 +814,6 @@
         }
       }
 
-      // Speed range for pace color mapping (fast vs slow around avgSpeed)
-      const fastSpeed = avgSpeed * 1.25;
-      const slowSpeed = avgSpeed * 0.75;
-
       return {
         points: processed,
         startTimeMs,
@@ -846,24 +823,59 @@
         fastSpeed,
         slowSpeed,
         hasHR,
-        hasAlt,
-        avgHR,
+        avgHR: hrCount > 0 ? Math.round(hrSum / hrCount) : null,
         maxHR: maxHR || null,
         minAlt,
         maxAlt,
         totalGain: Math.round(totalGain),
-        totalCalories,
+        totalCalories: parsed.totalCalories || Math.round((totalDist / 1000) * 70),
         kmMarkers,
         bounds: { minLat, maxLat, minLon, maxLon },
         sport: parsed.sport || 'RUN'
       };
     }
 
-    // =========================================================================
-    // 6. BUILT-IN REALISTIC DEMO ACTIVITY ("Jakarta - Recovery", 5.28 km)
-    // =========================================================================
-    function createJakartaDemoActivity() {
-      // Realistic waypoints around Setiabudi / Kuningan / Epicentrum Jakarta
+    function createMountainTrailDemo() {
+      // Gunung Gede / Cibodas West Java dramatic 3D mountain ridge & switchbacks
+      const waypoints = [
+        [-6.7380, 106.9920, 1340], [-6.7420, 106.9885, 1460], [-6.7470, 106.9850, 1590],
+        [-6.7520, 106.9830, 1740], [-6.7575, 106.9800, 1910], [-6.7620, 106.9765, 2080],
+        [-6.7670, 106.9740, 2230], [-6.7640, 106.9690, 2120], [-6.7580, 106.9670, 1940],
+        [-6.7510, 106.9700, 1760], [-6.7440, 106.9760, 1580], [-6.7395, 106.9840, 1420],
+        [-6.7380, 106.9920, 1340]
+      ];
+      const rawPoints = [];
+      const totalSamples = 520;
+      const startTimeMs = new Date('2026-12-27T06:15:00+07:00').getTime();
+
+      for (let i = 0; i <= totalSamples; i++) {
+        const u = (i / totalSamples) * (waypoints.length - 1);
+        const idx = Math.min(Math.floor(u), waypoints.length - 2);
+        const f = u - idx;
+        const p0 = waypoints[idx], p1 = waypoints[idx + 1];
+
+        const switchback = Math.sin(i * 0.22) * 0.00055;
+        const lat = p0[0] + (p1[0] - p0[0]) * f + switchback;
+        const lon = p0[1] + (p1[1] - p0[1]) * f + Math.cos(i * 0.18) * 0.00045;
+        const alt = p0[2] + (p1[2] - p0[2]) * f + Math.sin(i * 0.15) * 14;
+
+        const climbing = p1[2] > p0[2];
+        const speed = climbing ? (1.75 + Math.sin(i * 0.07) * 0.35) : (3.15 + Math.cos(i * 0.08) * 0.45);
+        const hr = Math.round(climbing ? (162 + Math.sin(i * 0.05) * 14) : (144 + Math.cos(i * 0.06) * 10));
+
+        rawPoints.push({
+          lat, lon,
+          timestamp: startTimeMs + (i / totalSamples) * 5340 * 1000, // ~1h 29m
+          alt,
+          hr: Math.max(125, Math.min(186, hr)),
+          speed,
+          dist: null
+        });
+      }
+      return processActivityData({ rawPoints, sport: 'TRAIL', totalCalories: 942, sourceName: 'Gunung Gede Trail' });
+    }
+
+    function createJakartaDemo() {
       const waypoints = [
         [-6.2088, 106.8295], [-6.2115, 106.8298], [-6.2145, 106.8300],
         [-6.2175, 106.8304], [-6.2202, 106.8312], [-6.2230, 106.8322],
@@ -872,51 +884,260 @@
         [-6.2178, 106.8355], [-6.2152, 106.8365], [-6.2135, 106.8352],
         [-6.2112, 106.8330], [-6.2088, 106.8295]
       ];
-
       const rawPoints = [];
-      const totalSamples = 420; // ~5 seconds per sample -> ~34:09 total
+      const totalSamples = 400;
       const startTimeMs = new Date('2026-12-26T09:03:00+07:00').getTime();
 
-      // Interpolate smooth loop
       for (let i = 0; i <= totalSamples; i++) {
         const u = (i / totalSamples) * (waypoints.length - 1);
         const idx = Math.min(Math.floor(u), waypoints.length - 2);
         const f = u - idx;
-        const p0 = waypoints[idx];
-        const p1 = waypoints[idx + 1];
-
-        // Add slight organic curve
+        const p0 = waypoints[idx], p1 = waypoints[idx + 1];
         const lat = p0[0] + (p1[0] - p0[0]) * f + Math.sin(i * 0.15) * 0.00008;
         const lon = p0[1] + (p1[1] - p0[1]) * f + Math.cos(i * 0.12) * 0.00008;
-
-        const tSec = (i / totalSamples) * 2049; // 34:09
-        const paceWave = Math.sin(i * 0.05) * 0.45 + Math.cos(i * 0.11) * 0.25;
-        const speed = 2.58 + paceWave; // m/s (~5:20 to 7:00 /km)
+        const speed = 2.58 + Math.sin(i * 0.05) * 0.45 + Math.cos(i * 0.11) * 0.25;
         const hr = Math.round(132 + (i / totalSamples) * 18 + Math.sin(i * 0.06) * 11);
-        const alt = 14.5 + Math.sin(i * 0.04) * 5.2 + Math.cos(i * 0.09) * 3.1 + (i > 100 && i < 200 ? 3.5 : 0);
+        const alt = 14.5 + Math.sin(i * 0.04) * 5.2 + Math.cos(i * 0.09) * 3.1;
 
         rawPoints.push({
-          lat,
-          lon,
-          timestamp: startTimeMs + tSec * 1000,
+          lat, lon,
+          timestamp: startTimeMs + (i / totalSamples) * 2049 * 1000,
           alt: Math.max(10.4, Math.min(24.6, alt)),
           hr: Math.max(122, Math.min(163, hr)),
           speed,
           dist: null
         });
       }
-
-      return processActivityData({
-        rawPoints,
-        sport: 'RUN',
-        totalCalories: 343,
-        sourceName: 'Jakarta - Recovery'
-      });
+      return processActivityData({ rawPoints, sport: 'RUN', totalCalories: 343, sourceName: 'Jakarta - Recovery' });
     }
 
     // =========================================================================
-    // 7. WEB MERCATOR SLIPPY-MAP TILE ENGINE
+    // 5. MAPLIBRE GL JS 3D TERRAIN ENGINE + 2D FALLBACK
     // =========================================================================
+    function buildMapLibreStyle(styleKey) {
+      const cfg = BASEMAP_CONFIGS[styleKey];
+      return {
+        version: 8,
+        sources: {
+          'basemap-raster': {
+            type: 'raster',
+            tiles: cfg.tiles,
+            tileSize: 256,
+            maxzoom: 19
+          },
+          'terrarium-dem': {
+            type: 'raster-dem',
+            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+            encoding: 'terrarium',
+            tileSize: 256,
+            maxzoom: 14
+          },
+          'route-full': {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] }
+          },
+          'route-progress': {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] }
+          }
+        },
+        layers: [
+          {
+            id: 'basemap-layer',
+            type: 'raster',
+            source: 'basemap-raster',
+            paint: { 'raster-fade-duration': 0 }
+          },
+          {
+            id: 'route-full-line',
+            type: 'line',
+            source: 'route-full',
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: {
+              'line-color': styleKey === 'satellite' || styleKey === 'dark' ? 'rgba(255,255,255,0.35)' : 'rgba(71,85,105,0.4)',
+              'line-width': 9
+            }
+          },
+          {
+            id: 'route-progress-casing',
+            type: 'line',
+            source: 'route-progress',
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: {
+              'line-color': 'rgba(255,255,255,0.95)',
+              'line-width': 14
+            }
+          },
+          {
+            id: 'route-progress-core',
+            type: 'line',
+            source: 'route-progress',
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: {
+              'line-color': ['get', 'color'],
+              'line-width': 8.5
+            }
+          }
+        ]
+      };
+    }
+
+    function initMapLibre() {
+      try {
+        if (typeof maplibregl === 'undefined') throw new Error('MapLibre GL JS tidak termuat.');
+        map = new maplibregl.Map({
+          container: 'maplibreHost',
+          style: buildMapLibreStyle(state.mapStyle),
+          center: [106.98, -6.75],
+          zoom: 13.5,
+          pitch: state.cameraPitch,
+          bearing: 0,
+          preserveDrawingBuffer: true,
+          antialias: true,
+          fadeDuration: 0,
+          attributionControl: false,
+          pixelRatio: 1
+        });
+
+        map.on('style.load', () => {
+          mapStyleLoaded = true;
+          state.webglReady = true;
+          applyTerrainSetting();
+          syncRouteFullGeoJSON();
+          lastGeoJsonIndex = -1;
+          if (state.activity) {
+            updateMapForCurrentTime(true);
+            renderCompositeFrame();
+          }
+        });
+
+        map.on('render', () => {
+          if (!state.isPlaying && !state.isExporting && state.activity) {
+            renderCompositeFrame();
+          }
+        });
+
+        map.on('error', (e) => {
+          // Silently handle occasional tile 404s without breaking playback
+          if (e && e.error && e.error.message && e.error.message.includes('WebGL')) {
+            state.webglReady = false;
+          }
+        });
+      } catch (err) {
+        console.warn('WebGL/MapLibre fallback activated:', err);
+        state.webglReady = false;
+        showToast('WebGL tidak tersedia, menggunakan mode 2D Canvas Fallback.', 'warn');
+      }
+    }
+
+    function applyTerrainSetting() {
+      if (!map || !mapStyleLoaded) return;
+      if (state.mapMode === '3d') {
+        map.setTerrain({ source: 'terrarium-dem', exaggeration: state.terrainExaggeration });
+      } else {
+        map.setTerrain(null);
+      }
+    }
+
+    function syncRouteFullGeoJSON() {
+      if (!map || !mapStyleLoaded || !state.activity) return;
+      const src = map.getSource('route-full');
+      if (!src) return;
+      src.setData({
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          coordinates: state.activity.points.map(p => [p.lon, p.lat])
+        }
+      });
+    }
+
+    function updateRouteProgressGeoJSON(cur) {
+      if (!map || !mapStyleLoaded || !state.activity) return;
+      if (cur.index === lastGeoJsonIndex && !state.isExporting) return;
+      lastGeoJsonIndex = cur.index;
+
+      const src = map.getSource('route-progress');
+      if (!src) return;
+
+      const pts = state.activity.points;
+      const features = [];
+      const stride = pts.length > 600 ? 2 : 1;
+
+      for (let i = 0; i < cur.index; i += stride) {
+        const nextIdx = Math.min(cur.index, i + stride);
+        features.push({
+          type: 'Feature',
+          properties: { color: pts[nextIdx].color },
+          geometry: {
+            type: 'LineString',
+            coordinates: [[pts[i].lon, pts[i].lat], [pts[nextIdx].lon, pts[nextIdx].lat]]
+          }
+        });
+      }
+      // Final interpolated segment to exact runner position
+      if (cur.index < pts.length) {
+        const lastPt = pts[cur.index];
+        features.push({
+          type: 'Feature',
+          properties: { color: getPaceColor(cur.speed, state.activity.slowSpeed, state.activity.fastSpeed) },
+          geometry: {
+            type: 'LineString',
+            coordinates: [[lastPt.lon, lastPt.lat], [cur.lon, cur.lat]]
+          }
+        });
+      }
+
+      src.setData({ type: 'FeatureCollection', features });
+    }
+
+    function updateMapForCurrentTime(instant = false) {
+      if (!map || !mapStyleLoaded || !state.activity) return;
+      const act = state.activity;
+      const cur = getInterpolatedState(act, state.currentTime);
+      updateRouteProgressGeoJSON(cur);
+
+      // Smooth bearing for drone chase
+      let dB = ((cur.bearing - state.smoothedBearing + 540) % 360) - 180;
+      state.smoothedBearing = instant ? cur.bearing : (state.smoothedBearing + dB * 0.08 + 360) % 360;
+
+      const b = act.bounds;
+      const midLat = (b.minLat + b.maxLat) / 2;
+      const midLon = (b.minLon + b.maxLon) / 2;
+      const progress = act.totalTime > 0 ? cur.t / act.totalTime : 0;
+
+      // Calculate overview zoom from bounding box
+      const latSpan = Math.max(0.003, b.maxLat - b.minLat);
+      const lonSpan = Math.max(0.003, b.maxLon - b.minLon);
+      const overviewZoom = Math.max(10.5, Math.min(15.2, 13.8 - Math.log2(Math.max(latSpan, lonSpan) / 0.025)));
+
+      if (state.mapMode === '2d' || state.cameraMode === 'topdown') {
+        map.jumpTo({
+          center: [midLon, midLat],
+          zoom: overviewZoom,
+          pitch: 0,
+          bearing: 0
+        });
+      } else if (state.cameraMode === 'orbit3d') {
+        map.jumpTo({
+          center: [midLon, midLat],
+          zoom: overviewZoom + 0.2,
+          pitch: state.cameraPitch,
+          bearing: (progress * 110 - 25 + 360) % 360
+        });
+      } else {
+        // 3D Follow (Drone Chase)
+        const followZoom = act.totalGain > 200 ? 14.3 : 15.2;
+        map.jumpTo({
+          center: [cur.lon, cur.lat],
+          zoom: followZoom,
+          pitch: state.cameraPitch,
+          bearing: state.smoothedBearing
+        });
+      }
+    }
+
+    // 2D Fallback Mercator projection (used only if WebGL is unavailable)
     function latLonToWorld(lat, lon, zoom) {
       const scale = 256 * Math.pow(2, zoom);
       const x = ((lon + 180) / 360) * scale;
@@ -925,126 +1146,75 @@
       return { x, y };
     }
 
-    function getMapViewport(activity, currentPt, w, h, s) {
-      // Safe map window between Top Pills and Bottom HUD
-      const mapTop = 270 * s;
-      const mapBottom = h - 555 * s;
-      const mapCenterY = (mapTop + mapBottom) / 2;
-      const mapCenterX = w / 2;
-      const availW = w - 120 * s;
-      const availH = Math.max(200 * s, mapBottom - mapTop - 100 * s);
+    function render2DFallbackMap(act, cur) {
+      const w = 1080, h = 1920;
+      const cfg = BASEMAP_CONFIGS[state.mapStyle];
+      ctx.fillStyle = cfg.bg;
+      ctx.fillRect(0, 0, w, h);
 
-      if (state.cameraMode === 'follow' && currentPt) {
-        const zoom = 16;
-        const centerWorld = latLonToWorld(currentPt.lat, currentPt.lon, zoom);
-        return { zoom, centerWorld, mapCenterX, mapCenterY };
-      }
+      const b = act.bounds;
+      const midLat = (b.minLat + b.maxLat) / 2, midLon = (b.minLon + b.maxLon) / 2;
+      const zoom = 14;
+      const centerW = latLonToWorld(midLat, midLon, zoom);
+      const cx = w / 2, cy = h / 2 - 60;
 
-      // Overview mode: fit route bounding box
-      const b = activity.bounds;
-      const midLat = (b.minLat + b.maxLat) / 2;
-      const midLon = (b.minLon + b.maxLon) / 2;
+      const minTX = Math.floor((centerW.x - cx) / 256) - 1;
+      const maxTX = Math.floor((centerW.x + cx) / 256) + 1;
+      const minTY = Math.floor((centerW.y - cy) / 256) - 1;
+      const maxTY = Math.floor((centerW.y + cy) / 256) + 1;
 
-      let bestZoom = 14;
-      for (let z = 17; z >= 10; z--) {
-        const tl = latLonToWorld(b.maxLat, b.minLon, z);
-        const br = latLonToWorld(b.minLat, b.maxLon, z);
-        const spanW = Math.abs(br.x - tl.x);
-        const spanH = Math.abs(br.y - tl.y);
-        if (spanW <= availW && spanH <= availH) {
-          bestZoom = z;
-          break;
-        }
-      }
-
-      const centerWorld = latLonToWorld(midLat, midLon, bestZoom);
-      return { zoom: bestZoom, centerWorld, mapCenterX, mapCenterY };
-    }
-
-    function getTileImage(styleKey, z, x, y) {
-      const maxTile = Math.pow(2, z);
-      const wrappedX = ((x % maxTile) + maxTile) % maxTile;
-      if (y < 0 || y >= maxTile) return null;
-
-      const key = `${styleKey}_${z}_${wrappedX}_${y}`;
-      const cached = tileCache.get(key);
-      if (cached) return cached;
-
-      tileCache.set(key, 'loading');
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        tileCache.set(key, img);
-        if (!state.isPlaying && !state.isExporting) renderFrame();
-      };
-      img.onerror = () => {
-        tileCache.set(key, 'error');
-      };
-      img.src = MAP_STYLES[styleKey].url(z, wrappedX, y);
-      return 'loading';
-    }
-
-    function preloadVisibleTiles() {
-      return new Promise((resolve) => {
-        if (!state.activity) return resolve();
-        const s = state.width / 1080;
-        const vp = getMapViewport(state.activity, state.activity.points[0], state.width, state.height, s);
-        const tileSize = 256;
-        const minTileX = Math.floor((vp.centerWorld.x - state.width / 2) / tileSize) - 1;
-        const maxTileX = Math.floor((vp.centerWorld.x + state.width / 2) / tileSize) + 1;
-        const minTileY = Math.floor((vp.centerWorld.y - state.height / 2) / tileSize) - 1;
-        const maxTileY = Math.floor((vp.centerWorld.y + state.height / 2) / tileSize) + 1;
-
-        const promises = [];
-        for (let tx = minTileX; tx <= maxTileX; tx++) {
-          for (let ty = minTileY; ty <= maxTileY; ty++) {
-            const maxTile = Math.pow(2, vp.zoom);
-            if (ty < 0 || ty >= maxTile) continue;
-            const wrappedX = ((tx % maxTile) + maxTile) % maxTile;
-            const key = `${state.mapStyle}_${vp.zoom}_${wrappedX}_${ty}`;
-            if (tileCache.get(key) instanceof HTMLImageElement) continue;
-
-            promises.push(new Promise((res) => {
-              const img = new Image();
-              img.crossOrigin = 'anonymous';
-              img.onload = () => { tileCache.set(key, img); res(); };
-              img.onerror = () => { tileCache.set(key, 'error'); res(); };
-              img.src = MAP_STYLES[state.mapStyle].url(vp.zoom, wrappedX, ty);
-            }));
+      for (let tx = minTX; tx <= maxTX; tx++) {
+        for (let ty = minTY; ty <= maxTY; ty++) {
+          const dx = Math.floor(cx + (tx * 256 - centerW.x));
+          const dy = Math.floor(cy + (ty * 256 - centerW.y));
+          const key = `${state.mapStyle}_${zoom}_${tx}_${ty}`;
+          let img = fallbackTileCache.get(key);
+          if (!img) {
+            fallbackTileCache.set(key, 'loading');
+            const tile = new Image();
+            tile.crossOrigin = 'anonymous';
+            tile.onload = () => { fallbackTileCache.set(key, tile); if (!state.isPlaying) renderCompositeFrame(); };
+            tile.src = cfg.fallbackUrl(zoom, tx, ty);
+          } else if (img instanceof HTMLImageElement) {
+            ctx.drawImage(img, dx, dy, 257, 257);
           }
         }
-        // Wait up to 3.5 seconds max so export never hangs
-        Promise.race([
-          Promise.all(promises),
-          new Promise(r => setTimeout(r, 3500))
-        ]).then(resolve);
+      }
+
+      const projectFallback = (lon, lat) => {
+        const pt = latLonToWorld(lat, lon, zoom);
+        return { x: cx + (pt.x - centerW.x), y: cy + (pt.y - centerW.y) };
+      };
+
+      // Draw route
+      ctx.beginPath();
+      act.points.forEach((p, i) => {
+        const pt = projectFallback(p.lon, p.lat);
+        if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
       });
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+
+      return projectFallback;
     }
 
     // =========================================================================
-    // 8. INTERPOLATION & FORMATTING HELPERS
+    // 6. INTERPOLATION & FORMATTING HELPERS
     // =========================================================================
-    function getInterpolatedState(activity, t) {
-      const pts = activity.points;
+    function getInterpolatedState(act, t) {
+      const pts = act.points;
       if (t <= 0) return { ...pts[0], index: 0 };
-      if (t >= activity.totalTime) return { ...pts[pts.length - 1], index: pts.length - 1 };
+      if (t >= act.totalTime) return { ...pts[pts.length - 1], index: pts.length - 1 };
 
-      // Binary search for segment
       let lo = 0, hi = pts.length - 1;
       while (lo < hi - 1) {
         const mid = (lo + hi) >> 1;
-        if (pts[mid].t <= t) lo = mid;
-        else hi = mid;
+        if (pts[mid].t <= t) lo = mid; else hi = mid;
       }
-
-      const p0 = pts[lo];
-      const p1 = pts[hi];
-      const dt = p1.t - p0.t;
-      const f = dt > 0 ? (t - p0.t) / dt : 0;
-
-      // Shortest-angle bearing interpolation
-      let dBearing = ((p1.bearing - p0.bearing + 540) % 360) - 180;
-      const bearing = (p0.bearing + dBearing * f + 360) % 360;
+      const p0 = pts[lo], p1 = pts[hi];
+      const f = (p1.t - p0.t) > 0 ? (t - p0.t) / (p1.t - p0.t) : 0;
+      const dB = ((p1.bearing - p0.bearing + 540) % 360) - 180;
 
       return {
         index: lo,
@@ -1055,7 +1225,7 @@
         alt: p0.alt + (p1.alt - p0.alt) * f,
         hr: (p0.hr != null && p1.hr != null) ? Math.round(p0.hr + (p1.hr - p0.hr) * f) : p0.hr,
         speed: p0.speed + (p1.speed - p0.speed) * f,
-        bearing,
+        bearing: (p0.bearing + dB * f + 360) % 360,
         grade: p0.grade + (p1.grade - p0.grade) * f,
         gain: p0.gain + (p1.gain - p0.gain) * f
       };
@@ -1066,46 +1236,33 @@
       const h = Math.floor(s / 3600);
       const m = Math.floor((s % 3600) / 60);
       const r = s % 60;
-      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
     }
 
     function formatPace(speedMs) {
       if (!speedMs || speedMs < 0.35) return '--:--';
       const secPerKm = Math.min(1800, 1000 / speedMs);
-      const m = Math.floor(secPerKm / 60);
-      const s = Math.floor(secPerKm % 60);
-      return `${m}:${String(s).padStart(2, '0')}`;
-    }
-
-    function getPaceColor(speed, slowSpeed, fastSpeed) {
-      const ratio = Math.max(0, Math.min(1, (speed - slowSpeed) / Math.max(0.1, fastSpeed - slowSpeed)));
-      // 0 = red (#ef4444), 0.35 = orange (#f97316), 0.65 = yellow (#eab308), 1.0 = green (#22c55e)
-      if (ratio >= 0.65) {
-        const t = (ratio - 0.65) / 0.35;
-        return lerpColor('#eab308', '#22c55e', t);
-      } else if (ratio >= 0.35) {
-        const t = (ratio - 0.35) / 0.3;
-        return lerpColor('#f97316', '#eab308', t);
-      } else {
-        const t = ratio / 0.35;
-        return lerpColor('#ef4444', '#f97316', t);
-      }
+      return `${Math.floor(secPerKm / 60)}:${String(Math.floor(secPerKm % 60)).padStart(2, '0')}`;
     }
 
     function lerpColor(hexA, hexB, t) {
-      const a = parseInt(hexA.slice(1), 16);
-      const b = parseInt(hexB.slice(1), 16);
+      const a = parseInt(hexA.slice(1), 16), b = parseInt(hexB.slice(1), 16);
       const r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
       const g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
       const bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
       return `rgb(${r},${g},${bl})`;
     }
 
+    function getPaceColor(speed, slowSpeed, fastSpeed) {
+      const ratio = Math.max(0, Math.min(1, (speed - slowSpeed) / Math.max(0.1, fastSpeed - slowSpeed)));
+      if (ratio >= 0.65) return lerpColor('#eab308', '#22c55e', (ratio - 0.65) / 0.35);
+      if (ratio >= 0.35) return lerpColor('#f97316', '#eab308', (ratio - 0.35) / 0.3);
+      return lerpColor('#ef4444', '#f97316', ratio / 0.35);
+    }
+
     function getHRZone(hr, maxHR) {
       if (!hr) return { label: '--', color: '#64748b' };
-      const refMax = Math.max(maxHR || 185, 175);
-      const pct = hr / refMax;
+      const pct = hr / Math.max(maxHR || 185, 175);
       if (pct < 0.6) return { label: 'Z1', color: '#94a3b8' };
       if (pct < 0.7) return { label: 'Z2', color: '#38bdf8' };
       if (pct < 0.8) return { label: 'Z3', color: '#10b981' };
@@ -1113,629 +1270,509 @@
       return { label: 'Z5', color: '#ef4444' };
     }
 
-    function getCompassLabel(deg) {
-      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-      const idx = Math.round(((deg % 360) / 45)) % 8;
-      return `${dirs[idx]} ${Math.round(deg)}°`;
-    }
-
-    function drawRoundRect(ctx, x, y, w, h, r) {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
+    function drawRoundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.roundRect(x, y, w, h, r);
     }
 
     // =========================================================================
-    // 9. HD CANVAS RENDERER (ENTIRE SCENE ON ONE CANVAS)
+    // 7. MASTER 1080x1920 COMPOSITE HUD RENDERER
     // =========================================================================
-    function renderFrame() {
+    function renderCompositeFrame() {
       const act = state.activity;
       if (!act) return;
 
-      const w = canvas.width;
-      const h = canvas.height;
-      const s = w / 1080; // Responsive scale factor (1.0 at 1080p)
-
+      const w = 1080, h = 1920;
       const cur = getInterpolatedState(act, state.currentTime);
-      const style = MAP_STYLES[state.mapStyle];
+      let projectFn = null;
 
-      // --- 1. BACKGROUND & MAP TILES ---
-      ctx.fillStyle = style.bg;
-      ctx.fillRect(0, 0, w, h);
-
-      const vp = getMapViewport(act, cur, w, h, s);
-      const tileSize = 256;
-      const minTileX = Math.floor((vp.centerWorld.x - vp.mapCenterX) / tileSize) - 1;
-      const maxTileX = Math.floor((vp.centerWorld.x + (w - vp.mapCenterX)) / tileSize) + 1;
-      const minTileY = Math.floor((vp.centerWorld.y - vp.mapCenterY) / tileSize) - 1;
-      const maxTileY = Math.floor((vp.centerWorld.y + (h - vp.mapCenterY)) / tileSize) + 1;
-
-      for (let tx = minTileX; tx <= maxTileX; tx++) {
-        for (let ty = minTileY; ty <= maxTileY; ty++) {
-          const drawX = Math.floor(vp.mapCenterX + (tx * tileSize - vp.centerWorld.x));
-          const drawY = Math.floor(vp.mapCenterY + (ty * tileSize - vp.centerWorld.y));
-          const tile = getTileImage(state.mapStyle, vp.zoom, tx, ty);
-
-          if (tile instanceof HTMLImageElement) {
-            ctx.drawImage(tile, drawX, drawY, tileSize + 1, tileSize + 1);
-          } else {
-            // Clean vector grid fallback
-            ctx.strokeStyle = style.grid;
-            ctx.lineWidth = 1;
-            ctx.strokeRect(drawX, drawY, tileSize, tileSize);
-          }
+      // 1. Draw Map Base (MapLibre WebGL Canvas or 2D Fallback)
+      if (state.webglReady && map && mapStyleLoaded) {
+        try {
+          const glCanvas = map.getCanvas();
+          ctx.drawImage(glCanvas, 0, 0, w, h);
+          projectFn = (lon, lat) => map.project([lon, lat]);
+        } catch {
+          projectFn = render2DFallbackMap(act, cur);
         }
+      } else {
+        projectFn = render2DFallbackMap(act, cur);
       }
 
-      // Helper to convert lat/lon -> canvas pixel
-      const toCanvas = (lat, lon) => {
-        const pt = latLonToWorld(lat, lon, vp.zoom);
-        return {
-          x: vp.mapCenterX + (pt.x - vp.centerWorld.x),
-          y: vp.mapCenterY + (pt.y - vp.centerWorld.y)
-        };
-      };
+      // Subtle cinematic vignette for HUD contrast
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 380);
+      topGrad.addColorStop(0, 'rgba(7, 11, 20, 0.55)');
+      topGrad.addColorStop(1, 'rgba(7, 11, 20, 0)');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, w, 380);
 
-      // --- 2. FULL ROUTE (MUTED UNDERLAY) ---
-      ctx.save();
-      ctx.beginPath();
-      act.points.forEach((p, i) => {
-        const c = toCanvas(p.lat, p.lon);
-        if (i === 0) ctx.moveTo(c.x, c.y);
-        else ctx.lineTo(c.x, c.y);
-      });
-      ctx.strokeStyle = state.mapStyle === 'dark' ? 'rgba(148,163,184,0.35)' : 'rgba(100,116,139,0.45)';
-      ctx.lineWidth = 10 * s;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke();
+      const botGrad = ctx.createLinearGradient(0, h - 750, 0, h);
+      botGrad.addColorStop(0, 'rgba(7, 11, 20, 0)');
+      botGrad.addColorStop(1, 'rgba(7, 11, 20, 0.75)');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, h - 750, w, 750);
 
-      // --- 3. COMPLETED ROUTE (WHITE CASING + PACE-COLORED CORE) ---
-      const completedPts = [];
-      for (let i = 0; i <= cur.index; i++) {
-        completedPts.push({ ...toCanvas(act.points[i].lat, act.points[i].lon), speed: act.points[i].speed });
-      }
-      const curPos = toCanvas(cur.lat, cur.lon);
-      completedPts.push({ x: curPos.x, y: curPos.y, speed: cur.speed });
-
-      if (completedPts.length > 1) {
-        // White outer casing
-        ctx.beginPath();
-        completedPts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-        ctx.lineWidth = 14 * s;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.stroke();
-
-        // Pace-colored segments
-        ctx.lineWidth = 8.5 * s;
-        for (let i = 1; i < completedPts.length; i++) {
+      // 2. Projected Map Markers (Start "S", KM Pins, Runner Arrow, Callout Bubble)
+      if (projectFn) {
+        // Start Marker
+        const sPos = projectFn(act.points[0].lon, act.points[0].lat);
+        if (sPos.x > -40 && sPos.x < w + 40 && sPos.y > -40 && sPos.y < h + 40) {
+          ctx.save();
           ctx.beginPath();
-          ctx.moveTo(completedPts[i - 1].x, completedPts[i - 1].y);
-          ctx.lineTo(completedPts[i].x, completedPts[i].y);
-          ctx.strokeStyle = getPaceColor(completedPts[i].speed, act.slowSpeed, act.fastSpeed);
+          ctx.arc(sPos.x, sPos.y, 17, 0, Math.PI * 2);
+          ctx.fillStyle = '#10b981';
+          ctx.fill();
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#ffffff';
           ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 18px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('S', sPos.x, sPos.y + 1);
+          ctx.restore();
         }
-      }
-      ctx.restore();
 
-      // --- 4. START MARKER ("S") ---
-      const startPos = toCanvas(act.points[0].lat, act.points[0].lon);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(startPos.x, startPos.y, 17 * s, 0, Math.PI * 2);
-      ctx.fillStyle = '#10b981';
-      ctx.fill();
-      ctx.lineWidth = 3.5 * s;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `800 ${18 * s}px Inter, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('S', startPos.x, startPos.y + 1 * s);
-      ctx.restore();
+        // KM Markers
+        act.kmMarkers.forEach((km) => {
+          const kp = projectFn(km.lon, km.lat);
+          if (kp.x < -30 || kp.x > w + 30 || kp.y < -30 || kp.y > h + 30) return;
+          const passed = cur.dist >= km.dist;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(kp.x, kp.y, 15, 0, Math.PI * 2);
+          ctx.fillStyle = passed ? '#f97316' : 'rgba(255,255,255,0.92)';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = passed ? '#ffffff' : '#f97316';
+          ctx.stroke();
+          ctx.fillStyle = passed ? '#ffffff' : '#0f172a';
+          ctx.font = '800 15px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(km.km), kp.x, kp.y + 1);
+          ctx.restore();
+        });
 
-      // --- 5. KILOMETER MARKERS (1, 2, 3...) ---
-      act.kmMarkers.forEach((km) => {
-        const kp = toCanvas(km.lat, km.lon);
-        const passed = cur.dist >= km.dist;
+        // Live Runner Pulsing Marker
+        const rPos = projectFn(cur.lon, cur.lat);
+        const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.14;
         ctx.save();
+        ctx.translate(rPos.x, rPos.y);
         ctx.beginPath();
-        ctx.arc(kp.x, kp.y, 16 * s, 0, Math.PI * 2);
-        ctx.fillStyle = passed ? '#f97316' : '#ffffff';
+        ctx.arc(0, 0, 30 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.28)';
         ctx.fill();
-        ctx.lineWidth = 3 * s;
-        ctx.strokeStyle = passed ? '#ffffff' : '#f97316';
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 19, 0, Math.PI * 2);
+        ctx.fillStyle = '#f97316';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
         ctx.stroke();
 
-        ctx.fillStyle = passed ? '#ffffff' : '#0f172a';
-        ctx.font = `800 ${16 * s}px Inter, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(km.km), kp.x, kp.y + 1 * s);
-        ctx.restore();
-      });
-
-      // --- 6. LIVE RUNNER MARKER (GLOWING DIRECTIONAL ARROW) ---
-      ctx.save();
-      ctx.translate(curPos.x, curPos.y);
-
-      // Outer glowing halo
-      ctx.beginPath();
-      ctx.arc(0, 0, 28 * s, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(249, 115, 22, 0.25)';
-      ctx.fill();
-
-      // White circle base
-      ctx.beginPath();
-      ctx.arc(0, 0, 19 * s, 0, Math.PI * 2);
-      ctx.fillStyle = '#f97316';
-      ctx.fill();
-      ctx.lineWidth = 4 * s;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
-
-      // Rotated directional triangle
-      ctx.rotate((cur.bearing * Math.PI) / 180);
-      ctx.beginPath();
-      ctx.moveTo(0, -10 * s);
-      ctx.lineTo(7.5 * s, 7 * s);
-      ctx.lineTo(0, 3.5 * s);
-      ctx.lineTo(-7.5 * s, 7 * s);
-      ctx.closePath();
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.restore();
-
-      // --- 7. FLOATING CALLOUT BUBBLE ABOVE RUNNER ---
-      const paceText = `${formatPace(cur.speed)} /km`;
-      const hrText = cur.hr ? `  •  ♥ ${cur.hr} bpm` : '';
-      ctx.save();
-      ctx.font = `700 ${20 * s}px Inter, sans-serif`;
-      const calloutW = ctx.measureText(paceText + hrText).width + 36 * s;
-      const calloutH = 42 * s;
-      let cx = curPos.x - calloutW / 2;
-      cx = Math.max(36 * s, Math.min(w - calloutW - 36 * s, cx));
-      const cy = Math.max(270 * s, curPos.y - 72 * s);
-
-      drawRoundRect(ctx, cx, cy, calloutW, calloutH, 21 * s);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.fill();
-      ctx.lineWidth = 1.5 * s;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-      ctx.stroke();
-
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(paceText, cx + 18 * s, cy + calloutH / 2 + 1 * s);
-      if (cur.hr) {
-        const pw = ctx.measureText(paceText).width;
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('  •  ', cx + 18 * s + pw, cy + calloutH / 2 + 1 * s);
-        const dotW = ctx.measureText('  •  ').width;
-        ctx.fillStyle = '#f87171';
-        ctx.fillText('♥ ', cx + 18 * s + pw + dotW, cy + calloutH / 2 + 1 * s);
-        const heartW = ctx.measureText('♥ ').width;
+        // Directional Arrow (relative to map bearing)
+        const mapBearing = (map && state.webglReady) ? map.getBearing() : 0;
+        ctx.rotate(((cur.bearing - mapBearing) * Math.PI) / 180);
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(7.5, 7);
+        ctx.lineTo(0, 3.5);
+        ctx.lineTo(-7.5, 7);
+        ctx.closePath();
         ctx.fillStyle = '#ffffff';
-        ctx.fillText(`${cur.hr} bpm`, cx + 18 * s + pw + dotW + heartW, cy + calloutH / 2 + 1 * s);
+        ctx.fill();
+        ctx.restore();
+
+        // Floating Callout Bubble above runner
+        const paceTxt = `${formatPace(cur.speed)} /km`;
+        const hrTxt = cur.hr ? `  •  ♥ ${cur.hr} bpm` : '';
+        ctx.save();
+        ctx.font = '700 21px Inter, sans-serif';
+        const cW = ctx.measureText(paceTxt + hrTxt).width + 38;
+        const cH = 44;
+        const cx = Math.max(40, Math.min(w - cW - 40, rPos.x - cW / 2));
+        const cy = Math.max(state.safeZoneLayout ? 360 : 260, rPos.y - 76);
+
+        drawRoundRect(ctx, cx, cy, cW, cH, 22);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.stroke();
+
+        // Pointer tail
+        ctx.beginPath();
+        ctx.moveTo(rPos.x - 8, cy + cH);
+        ctx.lineTo(rPos.x + 8, cy + cH);
+        ctx.lineTo(rPos.x, cy + cH + 9);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(paceTxt, cx + 19, cy + cH / 2 + 1);
+        if (cur.hr) {
+          const pw = ctx.measureText(paceTxt).width;
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('  •  ', cx + 19 + pw, cy + cH / 2 + 1);
+          const dw = ctx.measureText('  •  ').width;
+          ctx.fillStyle = '#f87171';
+          ctx.fillText('♥ ', cx + 19 + pw + dw, cy + cH / 2 + 1);
+          const hw = ctx.measureText('♥ ').width;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`${cur.hr} bpm`, cx + 19 + pw + dw + hw, cy + cH / 2 + 1);
+        }
+        ctx.restore();
       }
-      ctx.restore();
 
-      // Map Attribution (neatly above Bottom HUD)
-      const hudBottomMargin = 42 * s;
-      const hudH = 490 * s;
-      const hudY = h - hudH - hudBottomMargin;
-      ctx.save();
-      ctx.font = `600 ${15 * s}px Inter, sans-serif`;
-      const attrW = ctx.measureText(style.attr).width + 16 * s;
-      drawRoundRect(ctx, w - attrW - 44 * s, hudY - 34 * s, attrW, 24 * s, 6 * s);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      ctx.fill();
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(style.attr, w - 52 * s, hudY - 22 * s);
-      ctx.restore();
-
-      // --- 8. TOP FLOATING HEADER CARD ---
-      const padX = 42 * s;
-      const topY = 46 * s;
+      // 3. Layout Coordinates (Standard vs IG/TikTok Safe Zone)
+      const padX = state.safeZoneLayout ? 48 : 42;
       const cardW = w - padX * 2;
-      const topH = 148 * s;
+      const topY = state.safeZoneLayout ? 155 : 46;
+      const topH = 142;
+      const hudH = state.safeZoneLayout ? 468 : 490;
+      const hudY = h - hudH - (state.safeZoneLayout ? 280 : 42);
 
+      // 4. TOP HEADER CARD
       ctx.save();
-      drawRoundRect(ctx, padX, topY, cardW, topH, 28 * s);
+      drawRoundRect(ctx, padX, topY, cardW, topH, 28);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
       ctx.fill();
-      ctx.lineWidth = 2 * s;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
       ctx.stroke();
 
-      // Orange Icon Box
-      const iconSize = 84 * s;
-      const iconX = padX + 28 * s;
+      // Orange Icon Badge
+      const iconSize = 80;
+      const iconX = padX + 26;
       const iconY = topY + (topH - iconSize) / 2;
-      drawRoundRect(ctx, iconX, iconY, iconSize, iconSize, 20 * s);
+      drawRoundRect(ctx, iconX, iconY, iconSize, iconSize, 20);
       ctx.fillStyle = '#f97316';
       ctx.fill();
 
-      // Crisp Vector Runner Icon inside Orange Box
+      // Vector Runner Icon
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#ffffff';
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      const icx = iconX + iconSize / 2;
-      const icy = iconY + iconSize / 2;
+      const icx = iconX + iconSize / 2, icy = iconY + iconSize / 2;
+      ctx.beginPath(); ctx.arc(icx + 7, icy - 17, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 5.5;
       ctx.beginPath();
-      ctx.arc(icx + 8 * s, icy - 18 * s, 7.5 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 6 * s;
-      ctx.beginPath();
-      ctx.moveTo(icx - 14 * s, icy - 4 * s);
-      ctx.lineTo(icx + 2 * s, icy - 8 * s);
-      ctx.lineTo(icx + 14 * s, icy + 2 * s);
-      ctx.moveTo(icx + 2 * s, icy - 6 * s);
-      ctx.lineTo(icx - 2 * s, icy + 10 * s);
-      ctx.lineTo(icx - 14 * s, icy + 22 * s);
-      ctx.moveTo(icx - 2 * s, icy + 10 * s);
-      ctx.lineTo(icx + 10 * s, icy + 16 * s);
-      ctx.lineTo(icx + 14 * s, icy + 26 * s);
+      ctx.moveTo(icx - 13, icy - 4); ctx.lineTo(icx + 2, icy - 8); ctx.lineTo(icx + 13, icy + 2);
+      ctx.moveTo(icx + 2, icy - 6); ctx.lineTo(icx - 2, icy + 9); ctx.lineTo(icx - 13, icy + 21);
+      ctx.moveTo(icx - 2, icy + 9); ctx.lineTo(icx + 9, icy + 15); ctx.lineTo(icx + 13, icy + 24);
       ctx.stroke();
 
-      // Activity Title + Sport Pill
-      const textX = iconX + iconSize + 24 * s;
+      // Title + Sport Pill
+      const textX = iconX + iconSize + 22;
       ctx.fillStyle = '#ffffff';
-      ctx.font = `800 ${32 * s}px Inter, sans-serif`;
+      ctx.font = '800 31px Inter, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      const displayTitle = state.title.length > 22 ? state.title.slice(0, 21) + '…' : state.title;
-      ctx.fillText(displayTitle, textX, topY + 66 * s);
-      const titleW = ctx.measureText(displayTitle).width;
+      const dispTitle = state.title.length > 20 ? state.title.slice(0, 19) + '…' : state.title;
+      ctx.fillText(dispTitle, textX, topY + 63);
+      const tW = ctx.measureText(dispTitle).width;
 
-      // Sport Pill Badge
-      const pillX = textX + titleW + 14 * s;
-      const pillY = topY + 38 * s;
-      ctx.font = `800 ${17 * s}px Inter, sans-serif`;
-      const sportW = ctx.measureText(state.sport).width + 24 * s;
-      drawRoundRect(ctx, pillX, pillY, sportW, 32 * s, 10 * s);
+      const spX = textX + tW + 12, spY = topY + 37;
+      ctx.font = '800 16px Inter, sans-serif';
+      const spW = ctx.measureText(state.sport).width + 22;
+      drawRoundRect(ctx, spX, spY, spW, 30, 9);
       ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
       ctx.fill();
       ctx.fillStyle = '#fb923c';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(state.sport, pillX + sportW / 2, pillY + 17 * s);
+      ctx.fillText(state.sport, spX + spW / 2, spY + 16);
 
-      // Subtitle: Date • Time • Speed
+      // Date & Speed Subtitle
       const dtObj = new Date(act.startTimeMs);
       const dateStr = dtObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-      const timeStr = dtObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `600 ${20 * s}px Inter, sans-serif`;
+      ctx.font = '600 19px Inter, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText(`${dateStr}  •  ${timeStr}  •  ${Math.round(state.speedMultiplier)}X SPEED`, textX, topY + 106 * s);
+      ctx.fillText(`${dateStr}  •  ${Math.round(state.speedMultiplier)}X SPEED`, textX, topY + 102);
 
-      // Right Side: Elapsed Time & Speed Pill
-      const rightX = padX + cardW - 30 * s;
+      // Right: Elapsed Timer + LIVE badge
+      const rightX = padX + cardW - 28;
       ctx.fillStyle = '#ffffff';
-      ctx.font = `800 ${46 * s}px Inter, sans-serif`;
+      ctx.font = '800 44px Inter, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(formatClock(cur.t), rightX, topY + 72 * s);
+      ctx.fillText(formatClock(cur.t), rightX, topY + 68);
 
-      // Speed Pill on bottom-right
-      const spdLabel = `${Math.round(state.speedMultiplier)}X`;
-      ctx.font = `800 ${18 * s}px Inter, sans-serif`;
-      const spdPillW = ctx.measureText(spdLabel).width + 24 * s;
-      const spdPillX = rightX - spdPillW;
-      const spdPillY = topY + 86 * s;
-      drawRoundRect(ctx, spdPillX, spdPillY, spdPillW, 32 * s, 16 * s);
+      const liveW = 68;
+      const liveX = rightX - liveW, liveY = topY + 82;
+      drawRoundRect(ctx, liveX, liveY, liveW, 30, 15);
       ctx.fillStyle = '#f97316';
       ctx.fill();
       ctx.fillStyle = '#ffffff';
+      ctx.font = '800 16px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(spdLabel, spdPillX + spdPillW / 2, spdPillY + 17 * s);
+      ctx.fillText('LIVE', liveX + liveW / 2, liveY + 16);
 
-      // "of 34:09" next to speed pill
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `600 ${21 * s}px Inter, sans-serif`;
+      ctx.font = '600 20px Inter, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(`of ${formatClock(act.totalTime)}`, spdPillX - 12 * s, spdPillY + 17 * s);
+      ctx.fillText(`of ${formatClock(act.totalTime)}`, liveX - 12, liveY + 16);
       ctx.restore();
 
-      // --- 9. FLOATING LEGEND & SPLIT PILLS ---
-      const pillsY = topY + topH + 18 * s;
-      const pillH = 44 * s;
-
-      // Left Pill: PACE (KM): FAST [gradient] SLOW
+      // 5. FLOATING MINI BADGES (PACE LEGEND & KM SPLIT)
+      const pillsY = topY + topH + 16;
+      const pillH = 42;
       ctx.save();
-      const leftPillW = 390 * s;
-      drawRoundRect(ctx, padX, pillsY, leftPillW, pillH, 22 * s);
+      const lPillW = 385;
+      drawRoundRect(ctx, padX, pillsY, lPillW, pillH, 21);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-      ctx.lineWidth = 1.5 * s;
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.fillStyle = '#e2e8f0';
-      ctx.font = `700 ${16 * s}px Inter, sans-serif`;
+      ctx.font = '700 16px Inter, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('PACE (KM): FAST', padX + 18 * s, pillsY + pillH / 2 + 1 * s);
+      ctx.fillText('PACE (KM): FAST', padX + 18, pillsY + pillH / 2 + 1);
 
-      const gradX = padX + 178 * s;
-      const gradW = 120 * s;
-      const grad = ctx.createLinearGradient(gradX, 0, gradX + gradW, 0);
+      const gX = padX + 176, gW = 116;
+      const grad = ctx.createLinearGradient(gX, 0, gX + gW, 0);
       grad.addColorStop(0, '#22c55e');
       grad.addColorStop(0.4, '#eab308');
       grad.addColorStop(0.75, '#f97316');
       grad.addColorStop(1, '#ef4444');
-      drawRoundRect(ctx, gradX, pillsY + pillH / 2 - 5 * s, gradW, 10 * s, 5 * s);
+      drawRoundRect(ctx, gX, pillsY + pillH / 2 - 5, gW, 10, 5);
       ctx.fillStyle = grad;
       ctx.fill();
-
       ctx.fillStyle = '#e2e8f0';
-      ctx.fillText('SLOW', gradX + gradW + 12 * s, pillsY + pillH / 2 + 1 * s);
+      ctx.fillText('SLOW', gX + gW + 12, pillsY + pillH / 2 + 1);
 
-      // Right Pill: KM X • 3.25 km
-      const curKmNum = Math.floor(cur.dist / 1000) + 1;
-      const splitText = `KM ${curKmNum}  •  ${(cur.dist / 1000).toFixed(2)} km`;
-      ctx.font = `800 ${18 * s}px Inter, sans-serif`;
-      const rightPillW = ctx.measureText(splitText).width + 40 * s;
-      const rightPillX = w - padX - rightPillW;
-      drawRoundRect(ctx, rightPillX, pillsY, rightPillW, pillH, 22 * s);
+      const splitTxt = `KM ${Math.floor(cur.dist / 1000) + 1}  •  ${(cur.dist / 1000).toFixed(2)} km`;
+      ctx.font = '800 18px Inter, sans-serif';
+      const rPillW = ctx.measureText(splitTxt).width + 38;
+      const rPillX = w - padX - rPillW;
+      drawRoundRect(ctx, rPillX, pillsY, rPillW, pillH, 21);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
-      ctx.fillText(splitText, rightPillX + rightPillW / 2, pillsY + pillH / 2 + 1 * s);
+      ctx.fillText(splitTxt, rPillX + rPillW / 2, pillsY + pillH / 2 + 1);
       ctx.restore();
 
-      // --- 10. BOTTOM FLOATING TELEMETRY HUD CARD ---
+      // 6. BOTTOM TELEMETRY HUD CARD
       ctx.save();
-      drawRoundRect(ctx, padX, hudY, cardW, hudH, 32 * s);
+      drawRoundRect(ctx, padX, hudY, cardW, hudH, 32);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
       ctx.fill();
-      ctx.lineWidth = 2 * s;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
       ctx.stroke();
 
-      // Top Progress Bar inside HUD Card
+      // Top Progress Bar
       const progress = act.totalDist > 0 ? Math.min(1, cur.dist / act.totalDist) : (cur.t / act.totalTime);
       ctx.save();
-      drawRoundRect(ctx, padX, hudY, cardW, hudH, 32 * s);
+      drawRoundRect(ctx, padX, hudY, cardW, hudH, 32);
       ctx.clip();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(padX, hudY, cardW, 7 * s);
+      ctx.fillRect(padX, hudY, cardW, 7);
       ctx.fillStyle = '#f97316';
-      ctx.fillRect(padX, hudY, cardW * progress, 7 * s);
+      ctx.fillRect(padX, hudY, cardW * progress, 7);
       ctx.restore();
 
-      // ROW 1: DISTANCE | CURRENT PACE
-      const r1Y = hudY + 26 * s;
-      const r1H = 128 * s;
+      // Row 1: DISTANCE | CURRENT PACE
+      const r1Y = hudY + 24;
+      const r1H = 120;
       const halfW = cardW / 2;
 
-      // Vertical divider Row 1
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
-      ctx.lineWidth = 1.5 * s;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(padX + halfW, r1Y + 8 * s);
-      ctx.lineTo(padX + halfW, r1Y + r1H - 8 * s);
+      ctx.moveTo(padX + halfW, r1Y + 8);
+      ctx.lineTo(padX + halfW, r1Y + r1H - 8);
       ctx.stroke();
 
-      // Col 1: DISTANCE
-      const c1X = padX + 32 * s;
+      // Distance
+      const c1X = padX + 30;
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 ${18 * s}px Inter, sans-serif`;
+      ctx.font = '700 17px Inter, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText('DISTANCE', c1X, r1Y + 22 * s);
+      ctx.fillText('DISTANCE', c1X, r1Y + 22);
 
       ctx.fillStyle = '#f97316';
-      ctx.font = `800 ${18 * s}px Inter, sans-serif`;
+      ctx.font = '800 18px Inter, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(`${Math.round(progress * 100)}%`, padX + halfW - 28 * s, r1Y + 22 * s);
+      ctx.fillText(`${Math.round(progress * 100)}%`, padX + halfW - 26, r1Y + 22);
 
-      const distValStr = (cur.dist / 1000).toFixed(2);
+      const dStr = (cur.dist / 1000).toFixed(2);
       ctx.fillStyle = '#f97316';
-      ctx.font = `900 ${54 * s}px Inter, sans-serif`;
+      ctx.font = '900 52px Inter, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(distValStr, c1X, r1Y + 84 * s);
-      const distValW = ctx.measureText(distValStr).width;
+      ctx.fillText(dStr, c1X, r1Y + 80);
       ctx.fillStyle = '#e2e8f0';
-      ctx.font = `700 ${24 * s}px Inter, sans-serif`;
-      ctx.fillText(' km', c1X + distValW + 4 * s, r1Y + 84 * s);
+      ctx.font = '700 23px Inter, sans-serif';
+      ctx.fillText(' km', c1X + ctx.measureText(dStr).width + 4, r1Y + 80);
 
       ctx.fillStyle = '#64748b';
-      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
-      ctx.fillText(`of ${(act.totalDist / 1000).toFixed(2)} km total`, c1X, r1Y + 114 * s);
+      ctx.font = '600 18px Inter, sans-serif';
+      ctx.fillText(`of ${(act.totalDist / 1000).toFixed(2)} km total`, c1X, r1Y + 108);
 
-      // Col 2: CURRENT PACE
-      const c2X = padX + halfW + 32 * s;
+      // Current Pace
+      const c2X = padX + halfW + 30;
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 ${18 * s}px Inter, sans-serif`;
-      ctx.fillText('CURRENT PACE', c2X, r1Y + 22 * s);
+      ctx.font = '700 17px Inter, sans-serif';
+      ctx.fillText('CURRENT PACE', c2X, r1Y + 22);
 
-      const curPaceStr = formatPace(cur.speed);
+      const pStr = formatPace(cur.speed);
       ctx.fillStyle = '#ffffff';
-      ctx.font = `900 ${54 * s}px Inter, sans-serif`;
-      ctx.fillText(curPaceStr, c2X, r1Y + 84 * s);
-      const paceValW = ctx.measureText(curPaceStr).width;
+      ctx.font = '900 52px Inter, sans-serif';
+      ctx.fillText(pStr, c2X, r1Y + 80);
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 ${24 * s}px Inter, sans-serif`;
-      ctx.fillText(' /km', c2X + paceValW + 4 * s, r1Y + 84 * s);
+      ctx.font = '700 23px Inter, sans-serif';
+      ctx.fillText(' /km', c2X + ctx.measureText(pStr).width + 4, r1Y + 80);
 
-      const kmh = (cur.speed * 3.6).toFixed(1);
       ctx.fillStyle = '#38bdf8';
-      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
-      ctx.fillText(`${kmh} km/h  •  Avg ${formatPace(act.avgSpeed)} /km`, c2X, r1Y + 114 * s);
+      ctx.font = '600 18px Inter, sans-serif';
+      ctx.fillText(`${(cur.speed * 3.6).toFixed(1)} km/h  •  Avg ${formatPace(act.avgSpeed)} /km`, c2X, r1Y + 108);
 
-      // Horizontal Divider
-      const r2Y = r1Y + r1H + 10 * s;
+      // Divider
+      const r2Y = r1Y + r1H + 8;
       ctx.beginPath();
-      ctx.moveTo(padX + 24 * s, r2Y);
-      ctx.lineTo(padX + cardW - 24 * s, r2Y);
+      ctx.moveTo(padX + 24, r2Y);
+      ctx.lineTo(padX + cardW - 24, r2Y);
       ctx.stroke();
 
-      // ROW 2: HEART RATE | ELEVATION | CALORIES
-      const r2H = 122 * s;
+      // Row 2: HEART RATE | ELEVATION | CALORIES
+      const r2H = 114;
       const thirdW = cardW / 3;
-
       for (let i = 1; i <= 2; i++) {
         ctx.beginPath();
-        ctx.moveTo(padX + thirdW * i, r2Y + 16 * s);
-        ctx.lineTo(padX + thirdW * i, r2Y + r2H - 12 * s);
+        ctx.moveTo(padX + thirdW * i, r2Y + 14);
+        ctx.lineTo(padX + thirdW * i, r2Y + r2H - 10);
         ctx.stroke();
       }
 
-      // Col 1: HEART RATE
-      const hrX = padX + 28 * s;
+      // Heart Rate
+      const hrX = padX + 26;
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 ${17 * s}px Inter, sans-serif`;
-      ctx.fillText('HEART RATE', hrX, r2Y + 34 * s);
+      ctx.font = '700 16px Inter, sans-serif';
+      ctx.fillText('HEART RATE', hrX, r2Y + 30);
 
       const zone = getHRZone(cur.hr, act.maxHR);
-      const zPillX = padX + thirdW - 58 * s;
-      drawRoundRect(ctx, zPillX, r2Y + 16 * s, 40 * s, 26 * s, 8 * s);
+      const zX = padX + thirdW - 56;
+      drawRoundRect(ctx, zX, r2Y + 13, 40, 25, 8);
       ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
       ctx.fill();
       ctx.fillStyle = zone.color;
-      ctx.font = `800 ${15 * s}px Inter, sans-serif`;
+      ctx.font = '800 14px Inter, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(zone.label, zPillX + 20 * s, r2Y + 34 * s);
+      ctx.fillText(zone.label, zX + 20, r2Y + 30);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#f87171';
-      ctx.font = `800 ${32 * s}px Inter, sans-serif`;
-      ctx.fillText('♥', hrX, r2Y + 80 * s);
-      const hrValStr = cur.hr ? String(cur.hr) : '--';
+      ctx.font = '800 30px Inter, sans-serif';
+      ctx.fillText('♥', hrX, r2Y + 76);
+      const hrStr = cur.hr ? String(cur.hr) : '--';
       ctx.fillStyle = '#ffffff';
-      ctx.font = `900 ${40 * s}px Inter, sans-serif`;
-      ctx.fillText(hrValStr, hrX + 32 * s, r2Y + 82 * s);
-      const hrValW = ctx.measureText(hrValStr).width;
+      ctx.font = '900 38px Inter, sans-serif';
+      ctx.fillText(hrStr, hrX + 30, r2Y + 77);
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
-      ctx.fillText(' bpm', hrX + 34 * s + hrValW, r2Y + 82 * s);
+      ctx.font = '600 18px Inter, sans-serif';
+      ctx.fillText(' bpm', hrX + 32 + ctx.measureText(hrStr).width, r2Y + 77);
 
       ctx.fillStyle = '#64748b';
-      ctx.font = `600 ${17 * s}px Inter, sans-serif`;
-      ctx.fillText(act.avgHR ? `Avg ${act.avgHR} • Max ${act.maxHR}` : 'No HR sensor', hrX, r2Y + 110 * s);
+      ctx.font = '600 16px Inter, sans-serif';
+      ctx.fillText(act.avgHR ? `Avg ${act.avgHR} • Max ${act.maxHR}` : 'No HR', hrX, r2Y + 104);
 
-      // Col 2: ELEVATION
-      const elX = padX + thirdW + 24 * s;
+      // Elevation
+      const elX = padX + thirdW + 22;
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 ${17 * s}px Inter, sans-serif`;
-      ctx.fillText('ELEVATION', elX, r2Y + 34 * s);
+      ctx.font = '700 16px Inter, sans-serif';
+      ctx.fillText('ELEVATION', elX, r2Y + 30);
 
-      const gradeStr = `${cur.grade >= 0 ? '+' : ''}${cur.grade.toFixed(1)}%`;
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = `700 ${16 * s}px Inter, sans-serif`;
+      ctx.font = '700 15px Inter, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(gradeStr, padX + thirdW * 2 - 20 * s, r2Y + 34 * s);
+      ctx.fillText(`${cur.grade >= 0 ? '+' : ''}${cur.grade.toFixed(1)}%`, padX + thirdW * 2 - 18, r2Y + 30);
 
       ctx.textAlign = 'left';
-      const altStr = cur.alt.toFixed(1);
+      const altStr = Math.round(cur.alt).toString();
       ctx.fillStyle = '#ffffff';
-      ctx.font = `900 ${40 * s}px Inter, sans-serif`;
-      ctx.fillText(altStr, elX, r2Y + 82 * s);
-      const altW = ctx.measureText(altStr).width;
+      ctx.font = '900 38px Inter, sans-serif';
+      ctx.fillText(altStr, elX, r2Y + 77);
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
-      ctx.fillText(' m', elX + altW + 4 * s, r2Y + 82 * s);
+      ctx.font = '600 18px Inter, sans-serif';
+      ctx.fillText(' m', elX + ctx.measureText(altStr).width + 3, r2Y + 77);
 
-      const terrain = cur.grade > 2 ? 'Climb' : (cur.grade < -2 ? 'Descent' : 'Flat');
       ctx.fillStyle = '#2dd4bf';
-      ctx.font = `600 ${17 * s}px Inter, sans-serif`;
-      ctx.fillText(`Gain +${Math.round(cur.gain)} m • ${terrain}`, elX, r2Y + 110 * s);
+      ctx.font = '600 16px Inter, sans-serif';
+      ctx.fillText(`Gain +${Math.round(cur.gain)} m`, elX, r2Y + 104);
 
-      // Col 3: CALORIES
-      const calX = padX + thirdW * 2 + 24 * s;
+      // Calories
+      const calX = padX + thirdW * 2 + 22;
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 ${17 * s}px Inter, sans-serif`;
-      ctx.fillText('CALORIES', calX, r2Y + 34 * s);
+      ctx.font = '700 16px Inter, sans-serif';
+      ctx.fillText('CALORIES', calX, r2Y + 30);
 
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 ${16 * s}px Inter, sans-serif`;
-      ctx.textAlign = 'right';
-      ctx.fillText(getCompassLabel(cur.bearing), padX + cardW - 24 * s, r2Y + 34 * s);
-
-      ctx.textAlign = 'left';
       const curCal = Math.round(act.totalCalories * progress);
       ctx.fillStyle = '#fb923c';
-      ctx.font = `900 ${40 * s}px Inter, sans-serif`;
-      ctx.fillText(String(curCal), calX, r2Y + 82 * s);
-      const calW = ctx.measureText(String(curCal)).width;
+      ctx.font = '900 38px Inter, sans-serif';
+      ctx.fillText(String(curCal), calX, r2Y + 77);
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `600 ${19 * s}px Inter, sans-serif`;
-      ctx.fillText(' kcal', calX + calW + 4 * s, r2Y + 82 * s);
+      ctx.font = '600 18px Inter, sans-serif';
+      ctx.fillText(' kcal', calX + ctx.measureText(String(curCal)).width + 3, r2Y + 77);
 
       ctx.fillStyle = '#64748b';
-      ctx.font = `600 ${17 * s}px Inter, sans-serif`;
-      ctx.fillText(`Total ${act.totalCalories} kcal`, calX, r2Y + 110 * s);
+      ctx.font = '600 16px Inter, sans-serif';
+      ctx.fillText(`Total ${act.totalCalories} kcal`, calX, r2Y + 104);
 
-      // Horizontal Divider before Elevation Chart
-      const r3Y = r2Y + r2H + 10 * s;
+      // Divider before Elevation Chart
+      const r3Y = r2Y + r2H + 8;
       ctx.beginPath();
-      ctx.moveTo(padX + 24 * s, r3Y);
-      ctx.lineTo(padX + cardW - 24 * s, r3Y);
+      ctx.moveTo(padX + 24, r3Y);
+      ctx.lineTo(padX + cardW - 24, r3Y);
       ctx.stroke();
 
-      // ROW 3: LIVE ELEVATION PROFILE
+      // Row 3: LIVE ELEVATION PROFILE
       ctx.fillStyle = '#f97316';
-      ctx.font = `800 ${17 * s}px Inter, sans-serif`;
-      ctx.fillText('LIVE ELEVATION PROFILE', padX + 28 * s, r3Y + 32 * s);
-
-      // Terrain pill
-      const tpX = padX + 258 * s;
-      drawRoundRect(ctx, tpX, r3Y + 14 * s, 72 * s, 24 * s, 8 * s);
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.fill();
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = `700 ${13 * s}px Inter, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillText(terrain.toUpperCase(), tpX + 36 * s, r3Y + 30 * s);
+      ctx.font = '800 16px Inter, sans-serif';
+      ctx.fillText('LIVE ELEVATION PROFILE', padX + 26, r3Y + 28);
 
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `600 ${16 * s}px Inter, sans-serif`;
+      ctx.font = '600 15px Inter, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(
-        `Min ${act.minAlt.toFixed(1)}m • Max ${act.maxAlt.toFixed(1)}m • Gain +${act.totalGain}m`,
-        padX + cardW - 28 * s,
-        r3Y + 32 * s
+        `Min ${Math.round(act.minAlt)}m • Max ${Math.round(act.maxAlt)}m • Gain +${act.totalGain}m`,
+        padX + cardW - 26,
+        r3Y + 28
       );
 
-      // Elevation Area Chart Geometry
-      const chX = padX + 72 * s;
-      const chY = r3Y + 50 * s;
-      const chW = cardW - 104 * s;
-      const chH = 104 * s;
-      const altMin = Math.floor(act.minAlt - 2);
-      const altMax = Math.ceil(act.maxAlt + 2);
-      const altSpan = Math.max(5, altMax - altMin);
+      const chX = padX + 74, chY = r3Y + 46, chW = cardW - 104, chH = 98;
+      const altMin = Math.floor(act.minAlt - 5);
+      const altMax = Math.ceil(act.maxAlt + 5);
+      const altSpan = Math.max(10, altMax - altMin);
 
-      // Horizontal Gridlines & Y-Axis Labels
-      ctx.font = `600 ${14 * s}px Inter, sans-serif`;
+      // Grid & Y labels
+      ctx.font = '600 13px Inter, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillStyle = '#64748b';
       for (let g = 0; g <= 2; g++) {
         const gy = chY + (chH * g) / 2;
-        const gVal = Math.round(altMax - (altSpan * g) / 2);
         ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-        ctx.lineWidth = 1 * s;
-        ctx.beginPath();
-        ctx.moveTo(chX, gy);
-        ctx.lineTo(chX + chW, gy);
-        ctx.stroke();
-        ctx.fillText(`${gVal}m`, chX - 10 * s, gy + 5 * s);
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(chX, gy); ctx.lineTo(chX + chW, gy); ctx.stroke();
+        ctx.fillText(`${Math.round(altMax - (altSpan * g) / 2)}m`, chX - 10, gy + 4);
       }
 
-      // Full Elevation Area (Muted)
       const pts = act.points;
       const step = Math.max(1, Math.floor(pts.length / 180));
+
+      // Muted full profile
       ctx.beginPath();
       ctx.moveTo(chX, chY + chH);
       for (let i = 0; i < pts.length; i += step) {
@@ -1745,16 +1782,16 @@
       }
       ctx.lineTo(chX + chW, chY + chH);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
       ctx.fill();
 
-      // Traversed Elevation Area (Orange Gradient)
-      const curChartX = chX + progress * chW;
-      const curChartY = chY + chH - ((cur.alt - altMin) / altSpan) * chH;
+      // Traversed orange gradient profile
+      const curChX = chX + progress * chW;
+      const curChY = chY + chH - ((cur.alt - altMin) / altSpan) * chH;
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(chX, chY - 10 * s, Math.max(0, curChartX - chX), chH + 20 * s);
+      ctx.rect(chX, chY - 10, Math.max(0, curChX - chX), chH + 20);
       ctx.clip();
 
       ctx.beginPath();
@@ -1766,73 +1803,90 @@
       }
       ctx.lineTo(chX + chW, chY + chH);
       ctx.closePath();
-
       const elGrad = ctx.createLinearGradient(0, chY, 0, chY + chH);
-      elGrad.addColorStop(0, 'rgba(249, 115, 22, 0.55)');
+      elGrad.addColorStop(0, 'rgba(249, 115, 22, 0.58)');
       elGrad.addColorStop(1, 'rgba(249, 115, 22, 0.05)');
       ctx.fillStyle = elGrad;
       ctx.fill();
 
-      // Bright Orange Top Stroke
       ctx.beginPath();
       for (let i = 0; i < pts.length; i += step) {
         const px = chX + (pts[i].dist / Math.max(1, act.totalDist)) * chW;
         const py = chY + chH - ((pts[i].alt - altMin) / altSpan) * chH;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
       ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 3.5 * s;
+      ctx.lineWidth = 3.5;
       ctx.stroke();
       ctx.restore();
 
-      // Vertical Indicator Line & Glowing Dot
-      ctx.strokeStyle = 'rgba(249, 115, 22, 0.85)';
-      ctx.lineWidth = 2 * s;
-      ctx.beginPath();
-      ctx.moveTo(curChartX, chY);
-      ctx.lineTo(curChartX, chY + chH);
-      ctx.stroke();
+      // Vertical cursor & glowing dot
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(curChX, chY); ctx.lineTo(curChX, chY + chH); ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(curChartX, curChartY, 7 * s, 0, Math.PI * 2);
-      ctx.fillStyle = '#f97316';
-      ctx.fill();
-      ctx.lineWidth = 2.5 * s;
-      ctx.strokeStyle = '#ffffff';
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(curChX, curChY, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#f97316'; ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
 
-      // Floating Elevation Value Badge
-      const badgeTxt = `${cur.alt.toFixed(1)} m`;
-      ctx.font = `700 ${15 * s}px Inter, sans-serif`;
-      const bW = ctx.measureText(badgeTxt).width + 18 * s;
-      const bX = Math.min(chX + chW - bW, curChartX + 12 * s);
-      const bY = Math.max(chY, curChartY - 14 * s);
-      drawRoundRect(ctx, bX, bY, bW, 26 * s, 6 * s);
+      // Current elevation tag
+      const tagTxt = `${Math.round(cur.alt)} m`;
+      ctx.font = '700 14px Inter, sans-serif';
+      const tagW = ctx.measureText(tagTxt).width + 16;
+      const tagX = Math.min(chX + chW - tagW, curChX + 10);
+      const tagY = Math.max(chY, curChY - 13);
+      drawRoundRect(ctx, tagX, tagY, tagW, 24, 6);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-      ctx.lineWidth = 1 * s;
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1;
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
-      ctx.fillText(badgeTxt, bX + bW / 2, bY + 18 * s);
+      ctx.fillText(tagTxt, tagX + tagW / 2, tagY + 17);
 
-      // X-Axis Distance Ticks
+      // X-Axis ticks
       ctx.fillStyle = '#64748b';
-      ctx.font = `600 ${14 * s}px Inter, sans-serif`;
+      ctx.font = '600 13px Inter, sans-serif';
       ctx.textAlign = 'center';
       for (let t = 0; t <= 4; t++) {
         const tx = chX + (chW * t) / 4;
-        const dKm = ((act.totalDist / 1000) * t) / 4;
-        ctx.fillText(`${dKm.toFixed(1)} km`, tx, chY + chH + 22 * s);
+        ctx.fillText(`${(((act.totalDist / 1000) * t) / 4).toFixed(1)} km`, tx, chY + chH + 20);
       }
-
       ctx.restore();
+
+      // 7. IG / TIKTOK SAFE ZONE GUIDE OVERLAY (PREVIEW ONLY — NEVER IN EXPORT!)
+      if (state.showSafeZoneGuide && !state.isExporting) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 8]);
+
+        // Top UI Area (145px)
+        ctx.fillRect(0, 0, w, 145);
+        ctx.strokeRect(2, 2, w - 4, 143);
+
+        // Right Action Icons Area (Like/Comment/Share)
+        ctx.fillRect(w - 155, 860, 155, 780);
+        ctx.strokeRect(w - 155, 860, 153, 780);
+
+        // Bottom Caption & Audio Area (265px)
+        ctx.fillRect(0, h - 265, w, 265);
+        ctx.strokeRect(2, h - 265, w - 4, 263);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#fecaca';
+        ctx.font = '800 22px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('AREA UI ATAS IG / TIKTOK (TIDAK AMAN)', w / 2, 82);
+        ctx.fillText('AREA CAPTION & AUDIO IG / TIKTOK (TIDAK AMAN)', w / 2, h - 130);
+        ctx.restore();
+      }
     }
 
     // =========================================================================
-    // 10. ANIMATION LOOP & PLAYBACK CONTROLS
+    // 8. PLAYBACK LOOP
     // =========================================================================
     function updatePlaybackUI() {
       if (!state.activity) return;
@@ -1844,9 +1898,9 @@
 
     function setPlaying(playing) {
       state.isPlaying = playing;
-      iconPlay.classList.toggle('hidden', playing);
-      iconPause.classList.toggle('hidden', !playing);
-      textPlayPause.textContent = playing ? 'Pause' : 'Play';
+      document.getElementById('iconPlay').classList.toggle('hidden', playing);
+      document.getElementById('iconPause').classList.toggle('hidden', !playing);
+      document.getElementById('textPlayPause').textContent = playing ? 'Pause' : 'Play';
       if (playing) {
         state.lastFrameTs = performance.now();
         requestAnimationFrame(animationLoop);
@@ -1854,238 +1908,438 @@
     }
 
     function animationLoop(now) {
-      if (!state.isPlaying || !state.activity) return;
+      if (!state.isPlaying || !state.activity || state.isExporting) return;
       const dt = Math.min(0.1, (now - state.lastFrameTs) / 1000);
       state.lastFrameTs = now;
-
       state.currentTime += dt * state.speedMultiplier;
 
       if (state.currentTime >= state.activity.totalTime) {
         state.currentTime = state.activity.totalTime;
-        renderFrame();
+        updateMapForCurrentTime();
+        renderCompositeFrame();
         updatePlaybackUI();
-        if (state.isExporting) {
-          finishVideoExport();
-        } else {
-          setPlaying(false);
-        }
+        setPlaying(false);
         return;
       }
 
-      renderFrame();
+      updateMapForCurrentTime();
+      renderCompositeFrame();
       updatePlaybackUI();
-
-      if (state.isExporting) {
-        const pct = Math.min(99, Math.round((state.currentTime / state.activity.totalTime) * 100));
-        document.getElementById('exportPercentText').textContent = `${pct}%`;
-        document.getElementById('exportProgressBar').style.width = `${pct}%`;
-        document.getElementById('recordingOverlayText').textContent = `MEREKAM VIDEO HD... ${pct}%`;
-      }
-
       requestAnimationFrame(animationLoop);
     }
 
     // =========================================================================
-    // 11. HD VIDEO EXPORT ENGINE (MediaRecorder + canvas.captureStream)
+    // 9. TRUE MP4 (H.264) EXPORTER: WEBCODECS + MP4-MUXER + MEDIARECORDER FALLBACK
     // =========================================================================
-    async function startVideoExport() {
+    async function detectWebCodecsH264() {
+      const badge = document.getElementById('encoderBadge');
+      if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Mode Fallback (MediaRecorder)`;
+        return null;
+      }
+      const profiles = ['avc1.640028', 'avc1.4d002a', 'avc1.42002a'];
+      for (const codec of profiles) {
+        try {
+          const res = await VideoEncoder.isConfigSupported({
+            codec,
+            width: 1080,
+            height: 1920,
+            bitrate: 10_000_000,
+            framerate: 30
+          });
+          if (res.supported) {
+            state.webcodecsH264Profile = codec;
+            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> H.264 MP4 Ready`;
+            return codec;
+          }
+        } catch {}
+      }
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Mode Fallback (MediaRecorder)`;
+      return null;
+    }
+
+    function waitNextFrame() {
+      return new Promise(r => requestAnimationFrame(r));
+    }
+
+    function waitForMapIdle(timeoutMs = 2000) {
+      return new Promise((resolve) => {
+        if (!map || !state.webglReady || map.loaded()) return resolve();
+        const timer = setTimeout(resolve, timeoutMs);
+        map.once('idle', () => { clearTimeout(timer); resolve(); });
+      });
+    }
+
+    async function startMP4Export() {
       if (!state.activity || state.isExporting) return;
 
-      if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-        showToast('Browser Anda tidak mendukung perekaman video Canvas (MediaRecorder). Gunakan Chrome/Edge/Safari terbaru.', 'error');
-        return;
-      }
-
       state.isExporting = true;
+      state.cancelExportFlag = false;
       setPlaying(false);
 
-      const exportBtn = document.getElementById('btnExportVideo');
-      const progBox = document.getElementById('exportProgressContainer');
-      const recOverlay = document.getElementById('recordingOverlay');
-      exportBtn.disabled = true;
-      exportBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      const btn = document.getElementById('btnExportMP4');
+      const progBox = document.getElementById('exportProgressBox');
+      const recPill = document.getElementById('recordingPill');
+      const statusTxt = document.getElementById('exportStatusText');
+      const pctTxt = document.getElementById('exportPercentText');
+      const progBar = document.getElementById('exportProgressBar');
+      const metaTxt = document.getElementById('exportMetaText');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-50', 'cursor-not-allowed');
       progBox.classList.remove('hidden');
-      recOverlay.classList.remove('hidden');
-      document.getElementById('exportStatusText').textContent = 'Memuat tile peta HD...';
-      document.getElementById('exportPercentText').textContent = '0%';
-      document.getElementById('exportProgressBar').style.width = '0%';
-
-      // Preload map tiles so video has crisp map from frame 1
-      await preloadVisibleTiles();
-      if (!state.isExporting) return; // In case user cancelled
-
-      state.currentTime = 0;
-      renderFrame();
+      recPill.classList.remove('hidden');
 
       const fps = parseInt(document.getElementById('selectFPS').value, 10) || 30;
-      const stream = canvas.captureStream(fps);
+      const bitrate = parseInt(document.getElementById('selectBitrate').value, 10) || 10_000_000;
+      const durationSec = Math.max(3, state.activity.totalTime / state.speedMultiplier);
 
-      // Select best supported MIME type
-      const mimeCandidates = [
-        'video/mp4;codecs=avc1.42E01E',
-        'video/mp4',
-        'video/webm;codecs=vp9',
-        'video/webm;codecs=vp8',
-        'video/webm'
-      ];
-      const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
-      const bitrate = state.width >= 1080 ? 10_000_000 : 6_000_000;
+      // Position at start & wait for initial tiles
+      state.currentTime = 0;
+      updateMapForCurrentTime(true);
+      statusTxt.textContent = 'Memuat tile peta 3D HD...';
+      await waitForMapIdle(2500);
 
-      state.recordedChunks = [];
-      try {
-        state.mediaRecorder = new MediaRecorder(stream, {
-          mimeType: mimeType || undefined,
-          videoBitsPerSecond: bitrate
-        });
-      } catch (err) {
-        showToast('Gagal memulai MediaRecorder: ' + err.message, 'error');
-        resetExportUI();
-        return;
-      }
+      if (state.cancelExportFlag) return cleanupExportUI();
 
-      state.mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
-      };
+      // PRIMARY: WebCodecs H.264 + mp4-muxer v5.2.2
+      if (state.webcodecsH264Profile) {
+        try {
+          statusTxt.textContent = 'Memuat MP4 Muxer (H.264)...';
+          const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs');
 
-      state.mediaRecorder.onstop = () => {
-        if (!state.recordedChunks.length) return;
-        const finalMime = state.mediaRecorder.mimeType || mimeType || 'video/webm';
-        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
-        const blob = new Blob(state.recordedChunks, { type: finalMime });
-        const url = URL.createObjectURL(blob);
+          const target = new ArrayBufferTarget();
+          const muxer = new Muxer({
+            target,
+            video: { codec: 'avc', width: 1080, height: 1920 },
+            fastStart: 'in-memory'
+          });
 
-        const safeName = state.title.replace(/[^a-z0-9\-_]+/gi, '_').toLowerCase();
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${safeName}_${state.width}x${state.height}.${ext}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+          const encoder = new VideoEncoder({
+            output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+            error: (err) => { console.error('VideoEncoder error:', err); }
+          });
 
-        const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
-        showToast(`Video HD berhasil diekspor! (${ext.toUpperCase()} • ${sizeMB} MB)`, 'success');
-        resetExportUI();
-      };
+          encoder.configure({
+            codec: state.webcodecsH264Profile,
+            width: 1080,
+            height: 1920,
+            bitrate,
+            framerate: fps,
+            avc: { format: 'avc' }
+          });
 
-      document.getElementById('exportStatusText').textContent = 'Merekam animasi HD...';
-      state.mediaRecorder.start(250);
-      setPlaying(true);
-    }
+          const totalFrames = Math.max(30, Math.ceil(durationSec * fps));
+          const frameDurationUs = Math.round(1_000_000 / fps);
+          const startWall = performance.now();
 
-    function finishVideoExport() {
-      setPlaying(false);
-      document.getElementById('exportPercentText').textContent = '100%';
-      document.getElementById('exportProgressBar').style.width = '100%';
-      document.getElementById('exportStatusText').textContent = 'Menyimpan file video...';
-      setTimeout(() => {
-        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
-          state.mediaRecorder.stop();
+          statusTxt.textContent = 'Merender Video MP4 HD (H.264)...';
+
+          for (let i = 0; i < totalFrames; i++) {
+            if (state.cancelExportFlag) {
+              encoder.close();
+              return cleanupExportUI();
+            }
+
+            state.currentTime = (i / Math.max(1, totalFrames - 1)) * state.activity.totalTime;
+            updateMapForCurrentTime(i === 0);
+            await waitNextFrame();
+            renderCompositeFrame();
+            updatePlaybackUI();
+
+            const frame = new VideoFrame(exportCanvas, {
+              timestamp: i * frameDurationUs,
+              duration: frameDurationUs
+            });
+            encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+            frame.close();
+
+            // Prevent encoder queue overload
+            if (encoder.encodeQueueSize > 8) {
+              await encoder.flush();
+            }
+
+            if (i % 4 === 0 || i === totalFrames - 1) {
+              const pct = Math.round(((i + 1) / totalFrames) * 100);
+              const elapsedSec = (performance.now() - startWall) / 1000;
+              const etaSec = Math.max(0, Math.round((elapsedSec / (i + 1)) * (totalFrames - i - 1)));
+              pctTxt.textContent = `${pct}%`;
+              progBar.style.width = `${pct}%`;
+              metaTxt.textContent = `Frame ${i + 1} / ${totalFrames} • Sisa ~${etaSec} detik`;
+              document.getElementById('recordingPillText').textContent = `MERENDER MP4... ${pct}%`;
+            }
+          }
+
+          statusTxt.textContent = 'Finalisasi file MP4...';
+          await encoder.flush();
+          encoder.close();
+          muxer.finalize();
+
+          const blob = new Blob([target.buffer], { type: 'video/mp4' });
+          triggerDownload(blob, 'mp4');
+          showToast(`MP4 H.264 siap untuk IG Reels & TikTok! (${(blob.size / 1048576).toFixed(2)} MB)`, 'success');
+          return cleanupExportUI();
+        } catch (err) {
+          console.warn('WebCodecs MP4 failed, falling back to MediaRecorder:', err);
+          showToast('Beralih ke mode perekaman MediaRecorder...', 'warn');
         }
-      }, 300);
-    }
-
-    function cancelVideoExport() {
-      state.isExporting = false;
-      setPlaying(false);
-      state.recordedChunks = [];
-      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
-        state.mediaRecorder.onstop = null;
-        state.mediaRecorder.stop();
       }
-      resetExportUI();
-      showToast('Ekspor video dibatalkan.', 'warn');
+
+      // FALLBACK: MediaRecorder API
+      await runMediaRecorderFallback(fps, bitrate, statusTxt, pctTxt, progBar, metaTxt);
     }
 
-    function resetExportUI() {
+    async function runMediaRecorderFallback(fps, bitrate, statusTxt, pctTxt, progBar, metaTxt) {
+      if (typeof exportCanvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+        showToast('Browser tidak mendukung perekaman video. Gunakan Chrome/Edge terbaru.', 'error');
+        return cleanupExportUI();
+      }
+
+      const stream = exportCanvas.captureStream(fps);
+      const mimes = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+      const mimeType = mimes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+      const chunks = [];
+      const recorder = new MediaRecorder(stream, { mimeType: mimeType || undefined, videoBitsPerSecond: bitrate });
+
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        if (state.cancelExportFlag || !chunks.length) return cleanupExportUI();
+        const finalMime = recorder.mimeType || mimeType || 'video/webm';
+        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: finalMime });
+        triggerDownload(blob, ext);
+        showToast(`Video berhasil diekspor (${ext.toUpperCase()} • ${(blob.size / 1048576).toFixed(2)} MB)`, 'success');
+        cleanupExportUI();
+      };
+
+      statusTxt.textContent = 'Merekam real-time (MediaRecorder)...';
+      recorder.start(250);
+
+      let lastTs = performance.now();
+      const stepRec = (now) => {
+        if (state.cancelExportFlag) {
+          recorder.stop();
+          return;
+        }
+        const dt = Math.min(0.1, (now - lastTs) / 1000);
+        lastTs = now;
+        state.currentTime += dt * state.speedMultiplier;
+
+        const pct = Math.min(100, Math.round((state.currentTime / state.activity.totalTime) * 100));
+        pctTxt.textContent = `${pct}%`;
+        progBar.style.width = `${pct}%`;
+        metaTxt.textContent = `Merekam real-time • ${pct}%`;
+        document.getElementById('recordingPillText').textContent = `MEREKAM... ${pct}%`;
+
+        if (state.currentTime >= state.activity.totalTime) {
+          state.currentTime = state.activity.totalTime;
+          updateMapForCurrentTime();
+          renderCompositeFrame();
+          updatePlaybackUI();
+          setTimeout(() => recorder.stop(), 250);
+          return;
+        }
+
+        updateMapForCurrentTime();
+        renderCompositeFrame();
+        updatePlaybackUI();
+        requestAnimationFrame(stepRec);
+      };
+      requestAnimationFrame(stepRec);
+    }
+
+    function triggerDownload(blob, ext) {
+      const url = URL.createObjectURL(blob);
+      const safeName = state.title.replace(/[^a-z0-9\-_]+/gi, '_').toLowerCase();
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeName}_ig_tiktok_1080p.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    function cleanupExportUI() {
       state.isExporting = false;
-      const exportBtn = document.getElementById('btnExportVideo');
-      exportBtn.disabled = false;
-      exportBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-      document.getElementById('exportProgressContainer').classList.add('hidden');
-      document.getElementById('recordingOverlay').classList.add('hidden');
+      state.cancelExportFlag = false;
+      const btn = document.getElementById('btnExportMP4');
+      btn.disabled = false;
+      btn.classList.remove('opacity-50', 'cursor-not-allowed');
+      document.getElementById('exportProgressBox').classList.add('hidden');
+      document.getElementById('recordingPill').classList.add('hidden');
     }
 
     // =========================================================================
-    // 12. FILE LOADING & UI EVENT BINDINGS
+    // 10. STUDIO DATA LOADER & EVENT BINDINGS
     // =========================================================================
-    function loadActivityIntoStudio(activity, titleName) {
+    function loadActivity(activity, titleName) {
       setPlaying(false);
       state.activity = activity;
-      state.currentTime = activity.totalTime * 0.62; // Preview at 62% like reference screenshot
       state.title = titleName || 'My Activity';
       state.sport = activity.sport || 'RUN';
+      state.speedMultiplier = Math.max(1, activity.totalTime / state.targetVideoSec);
+      state.currentTime = activity.totalTime * 0.45;
+      lastGeoJsonIndex = -1;
 
       document.getElementById('inputTitle').value = state.title;
       document.getElementById('selectSport').value = state.sport;
-
-      // Update stats box
       document.getElementById('statPoints').textContent = activity.points.length.toLocaleString();
       document.getElementById('statDist').textContent = `${(activity.totalDist / 1000).toFixed(2)} km`;
-      document.getElementById('statHR').textContent = activity.hasHR ? `Avg ${activity.avgHR} bpm` : 'Tidak ada';
+      document.getElementById('statHR').textContent = activity.avgHR ? `${activity.avgHR} bpm` : '-';
       document.getElementById('statElev').textContent = `+${activity.totalGain} m`;
 
+      syncRouteFullGeoJSON();
+      updateMapForCurrentTime(true);
       updatePlaybackUI();
-      renderFrame();
+      renderCompositeFrame();
     }
 
     async function handleFileUpload(file) {
       if (!file) return;
       const ext = file.name.split('.').pop().toLowerCase();
       const baseName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
-
       try {
         let parsed;
-        if (ext === 'fit') {
-          const buf = await file.arrayBuffer();
-          parsed = parseFIT(buf);
-        } else if (ext === 'gpx') {
-          const text = await file.text();
-          parsed = parseGPX(text);
-        } else if (ext === 'tcx') {
-          const text = await file.text();
-          parsed = parseTCX(text);
-        } else {
-          throw new Error('Format file tidak didukung. Gunakan file .FIT, .GPX, atau .TCX.');
-        }
+        if (ext === 'fit') parsed = parseFIT(await file.arrayBuffer());
+        else if (ext === 'gpx') parsed = parseGPX(await file.text());
+        else if (ext === 'tcx') parsed = parseTCX(await file.text());
+        else throw new Error('Format tidak didukung. Gunakan .FIT, .GPX, atau .TCX.');
 
         const processed = processActivityData(parsed);
-        loadActivityIntoStudio(processed, parsed.sourceName !== 'FIT Activity' ? parsed.sourceName : baseName);
-        document.getElementById('headerStatusBadge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${file.name}`;
+        loadActivity(processed, parsed.sourceName !== 'FIT Activity' ? parsed.sourceName : baseName);
         showToast(`Berhasil memuat ${file.name} (${processed.points.length} titik GPS)`, 'success');
       } catch (err) {
-        console.error(err);
         showToast(err.message || 'Gagal membaca file aktivitas.', 'error');
       }
     }
 
-    // Event Listeners
+    // Bind UI Events
     document.getElementById('fileInput').addEventListener('change', (e) => {
       if (e.target.files[0]) handleFileUpload(e.target.files[0]);
       e.target.value = '';
     });
 
     const dropZone = document.getElementById('dropZone');
-    dropZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropZone.classList.add('border-orange-500', 'bg-orange-500/10');
-    });
-    dropZone.addEventListener('dragleave', () => {
-      dropZone.classList.remove('border-orange-500', 'bg-orange-500/10');
-    });
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-orange-500', 'bg-orange-500/10'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-orange-500', 'bg-orange-500/10'));
     dropZone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropZone.classList.remove('border-orange-500', 'bg-orange-500/10');
       if (e.dataTransfer.files[0]) handleFileUpload(e.dataTransfer.files[0]);
     });
 
-    document.getElementById('btnLoadDemo').addEventListener('click', () => {
-      const demo = createJakartaDemoActivity();
-      loadActivityIntoStudio(demo, 'Jakarta - Recovery');
-      showToast('Demo "Jakarta - Recovery" dimuat.', 'info');
+    document.getElementById('btnDemoMountain').addEventListener('click', () => {
+      state.mapMode = '3d';
+      state.mapStyle = 'satellite';
+      state.cameraMode = 'follow3d';
+      document.getElementById('selectMapStyle').value = 'satellite';
+      document.getElementById('selectCameraMode').value = 'follow3d';
+      updateMapModeButtons();
+      if (map) { mapStyleLoaded = false; map.setStyle(buildMapLibreStyle('satellite')); }
+      loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail');
+      showToast('Demo 3D Mountain Trail dimuat!', 'success');
     });
 
-    btnPlayPause.addEventListener('click', () => {
+    document.getElementById('btnDemoJakarta').addEventListener('click', () => {
+      state.mapMode = '2d';
+      state.mapStyle = 'voyager';
+      state.cameraMode = 'topdown';
+      document.getElementById('selectMapStyle').value = 'voyager';
+      document.getElementById('selectCameraMode').value = 'topdown';
+      updateMapModeButtons();
+      if (map) { mapStyleLoaded = false; map.setStyle(buildMapLibreStyle('voyager')); }
+      loadActivity(createJakartaDemo(), 'Jakarta - Recovery');
+      showToast('Demo Jakarta Recovery (2D) dimuat!', 'info');
+    });
+
+    function updateMapModeButtons() {
+      const b2 = document.getElementById('btnMode2D');
+      const b3 = document.getElementById('btnMode3D');
+      const is3D = state.mapMode === '3d';
+      b3.className = is3D ? 'px-3 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white shadow transition' : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+      b2.className = !is3D ? 'px-3 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white shadow transition' : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+      document.getElementById('terrainControlsBox').classList.toggle('opacity-40', !is3D);
+    }
+
+    document.getElementById('btnMode2D').addEventListener('click', () => {
+      state.mapMode = '2d';
+      state.cameraMode = 'topdown';
+      document.getElementById('selectCameraMode').value = 'topdown';
+      updateMapModeButtons();
+      applyTerrainSetting();
+      updateMapForCurrentTime(true);
+      renderCompositeFrame();
+    });
+
+    document.getElementById('btnMode3D').addEventListener('click', () => {
+      state.mapMode = '3d';
+      if (state.cameraMode === 'topdown') {
+        state.cameraMode = 'follow3d';
+        document.getElementById('selectCameraMode').value = 'follow3d';
+      }
+      updateMapModeButtons();
+      applyTerrainSetting();
+      updateMapForCurrentTime(true);
+      renderCompositeFrame();
+    });
+
+    document.getElementById('selectMapStyle').addEventListener('change', (e) => {
+      state.mapStyle = e.target.value;
+      if (map && state.webglReady) {
+        mapStyleLoaded = false;
+        map.setStyle(buildMapLibreStyle(state.mapStyle));
+      } else {
+        renderCompositeFrame();
+      }
+    });
+
+    document.getElementById('selectCameraMode').addEventListener('change', (e) => {
+      state.cameraMode = e.target.value;
+      if (state.cameraMode !== 'topdown' && state.mapMode === '2d') {
+        state.mapMode = '3d';
+        updateMapModeButtons();
+        applyTerrainSetting();
+      }
+      updateMapForCurrentTime(true);
+      renderCompositeFrame();
+    });
+
+    document.getElementById('sliderExaggeration').addEventListener('input', (e) => {
+      state.terrainExaggeration = parseFloat(e.target.value);
+      document.getElementById('valExaggeration').textContent = `${state.terrainExaggeration.toFixed(1)}x`;
+      applyTerrainSetting();
+      renderCompositeFrame();
+    });
+
+    document.getElementById('sliderPitch').addEventListener('input', (e) => {
+      state.cameraPitch = parseInt(e.target.value, 10);
+      document.getElementById('valPitch').textContent = `${state.cameraPitch}°`;
+      updateMapForCurrentTime(true);
+      renderCompositeFrame();
+    });
+
+    document.getElementById('inputTitle').addEventListener('input', (e) => {
+      state.title = e.target.value || 'Activity';
+      if (!state.isPlaying) renderCompositeFrame();
+    });
+
+    document.getElementById('selectSport').addEventListener('change', (e) => {
+      state.sport = e.target.value;
+      if (!state.isPlaying) renderCompositeFrame();
+    });
+
+    document.getElementById('toggleSafeZoneLayout').addEventListener('change', (e) => {
+      state.safeZoneLayout = e.target.checked;
+      renderCompositeFrame();
+    });
+
+    document.getElementById('toggleSafeZoneGuide').addEventListener('change', (e) => {
+      state.showSafeZoneGuide = e.target.checked;
+      renderCompositeFrame();
+    });
+
+    document.getElementById('btnPlayPause').addEventListener('click', () => {
       if (!state.activity) return;
       if (state.currentTime >= state.activity.totalTime) state.currentTime = 0;
       setPlaying(!state.isPlaying);
@@ -2094,16 +2348,32 @@
     document.getElementById('btnRestart').addEventListener('click', () => {
       if (!state.activity) return;
       state.currentTime = 0;
+      updateMapForCurrentTime(true);
       updatePlaybackUI();
-      renderFrame();
+      renderCompositeFrame();
       setPlaying(true);
     });
 
     timelineSlider.addEventListener('input', (e) => {
       if (!state.activity) return;
       state.currentTime = (parseInt(e.target.value, 10) / 1000) * state.activity.totalTime;
+      updateMapForCurrentTime(true);
       updatePlaybackUI();
-      renderFrame();
+      renderCompositeFrame();
+    });
+
+    document.querySelectorAll('.fit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!state.activity) return;
+        state.targetVideoSec = parseFloat(btn.dataset.fit);
+        state.speedMultiplier = Math.max(1, state.activity.totalTime / state.targetVideoSec);
+        document.querySelectorAll('.fit-btn').forEach(b => {
+          b.className = 'fit-btn py-1.5 rounded-lg text-xs font-bold bg-slate-950 border border-slate-800 text-sky-400 hover:bg-slate-800 transition';
+        });
+        btn.className = 'fit-btn py-1.5 rounded-lg text-xs font-bold bg-orange-500/20 border border-orange-500/50 text-orange-300 transition';
+        showToast(`Durasi video diatur ke ${state.targetVideoSec} detik (${Math.round(state.speedMultiplier)}x speed).`, 'info');
+        if (!state.isPlaying) renderCompositeFrame();
+      });
     });
 
     document.querySelectorAll('.speed-btn').forEach((btn) => {
@@ -2113,61 +2383,23 @@
           b.className = 'speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
         });
         btn.className = 'speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-orange-500 text-white shadow transition';
-        if (!state.isPlaying) renderFrame();
+        if (!state.isPlaying) renderCompositeFrame();
       });
     });
 
-    document.querySelectorAll('.fit-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!state.activity) return;
-        const targetSec = parseFloat(btn.dataset.fit);
-        state.speedMultiplier = Math.max(1, state.activity.totalTime / targetSec);
-        document.querySelectorAll('.speed-btn').forEach(b => {
-          b.className = 'speed-btn px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
-        });
-        showToast(`Kecepatan diatur ke ${Math.round(state.speedMultiplier)}x (durasi video ~${targetSec} detik).`, 'info');
-        if (!state.isPlaying) renderFrame();
-      });
+    document.getElementById('btnExportMP4').addEventListener('click', startMP4Export);
+    document.getElementById('btnCancelExport').addEventListener('click', () => {
+      state.cancelExportFlag = true;
+      showToast('Membatalkan ekspor video...', 'warn');
     });
-
-    document.getElementById('inputTitle').addEventListener('input', (e) => {
-      state.title = e.target.value || 'Activity';
-      if (!state.isPlaying) renderFrame();
-    });
-
-    document.getElementById('selectSport').addEventListener('change', (e) => {
-      state.sport = e.target.value;
-      if (!state.isPlaying) renderFrame();
-    });
-
-    document.getElementById('selectMapStyle').addEventListener('change', (e) => {
-      state.mapStyle = e.target.value;
-      renderFrame();
-    });
-
-    document.getElementById('selectCameraMode').addEventListener('change', (e) => {
-      state.cameraMode = e.target.value;
-      renderFrame();
-    });
-
-    document.getElementById('selectResolution').addEventListener('change', (e) => {
-      const [w, h] = e.target.value.split('x').map(Number);
-      state.width = w;
-      state.height = h;
-      canvas.width = w;
-      canvas.height = h;
-      renderFrame();
-    });
-
-    document.getElementById('btnExportVideo').addEventListener('click', startVideoExport);
-    document.getElementById('btnCancelExport').addEventListener('click', cancelVideoExport);
 
     // =========================================================================
-    // 13. INITIALIZATION
+    // 11. BOOTSTRAP ON LOAD
     // =========================================================================
-    window.addEventListener('load', () => {
-      const demo = createJakartaDemoActivity();
-      loadActivityIntoStudio(demo, 'Jakarta - Recovery');
+    window.addEventListener('load', async () => {
+      await detectWebCodecsH264();
+      initMapLibre();
+      loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail');
     });
   </script>
 </body>
