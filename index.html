@@ -769,7 +769,7 @@
         <div>
           <h1 class="brand-title">
             FIT Replay Studio Pro
-            <span class="badge-pro">2D/3D + MP4</span>
+            <span class="badge-pro">3D + MP4</span>
           </h1>
           <p class="brand-sub">3D Terrain Telemetry &amp; IG Reels / TikTok Exporter</p>
         </div>
@@ -828,7 +828,7 @@
           <span style="font-size:11px; font-weight:700; color:var(--text-muted);">DURASI VIDEO (AUTO-FIT):</span>
           <div class="btn-group" id="durationBtnGroup">
             <button type="button" class="btn-chip" data-dur="15">15s</button>
-            <button type="button" class="btn-chip active" data-dur="30">30s</button>
+            <button type="button" class="btn-chip active" data-dur="30">30s Ideal</button>
             <button type="button" class="btn-chip" data-dur="45">45s</button>
             <button type="button" class="btn-chip" data-dur="60">60s</button>
           </div>
@@ -907,10 +907,9 @@
         <div id="panel3DControls" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <div class="field">
             <div class="field-label">Mode Kamera Drone 3D</div>
-            <div class="grid-3" id="cameraModeBtnGroup">
-              <button type="button" class="btn-chip active" data-cam="follow3d">3D Follow</button>
+            <div class="grid-2" id="cameraModeBtnGroup">
+              <button type="button" class="btn-chip active" data-cam="follow3d">3D Follow (Drone Chase)</button>
               <button type="button" class="btn-chip" data-cam="orbit3d">3D Orbit</button>
-              <button type="button" class="btn-chip" data-cam="overview3d">Overview</button>
             </div>
           </div>
 
@@ -1104,9 +1103,8 @@
         camZoom: 13.8,
         orbitAngle: -20,
 
-        // Screen-space runner arrow unit vector (no ctx.rotate!)
-        arrowUx: 0,
-        arrowUy: -1,
+        // Ground-Plane Compass Heading state (degrees [0, 360), 0 = North, 90 = East)
+        smoothedGeoHeading: 0,
         snapArrow: true
       };
 
@@ -1337,7 +1335,7 @@
 
           const lat = latRaw * SEMI_TO_DEG;
           const lon = lonRaw * SEMI_TO_DEG;
-          if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
+          if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
 
           let alt = null;
           if (row[78] != null && row[78] !== 0xFFFFFFFF) alt = (row[78] / 5) - 500;
@@ -1493,28 +1491,59 @@
         return normalizeActivity(rawPoints, 'RUN', startDate, 0, 'File TCX');
       }
 
+      // =========================================================================
+      // 5. NORMALIZATION + STRICT MONOTONIC geoDist + EXACT COMPASS HEADING
+      // =========================================================================
       function normalizeActivity(rawPoints, sport, startDate, sessionCalories, sourceType) {
-        const step = rawPoints.length > 3600 ? Math.ceil(rawPoints.length / 3000) : 1;
-        const pts = [];
-        const t0 = rawPoints[0].timeMs;
-        let cumDist = 0;
-        let lastValidAlt = rawPoints.find(p => p.alt != null)?.alt ?? 20;
-        let lastValidHr = rawPoints.find(p => p.hr != null)?.hr ?? 144;
+        // Filter invalid GPS coordinates
+        const valid = rawPoints.filter((p) =>
+          p && isFinite(p.lat) && isFinite(p.lon) &&
+          Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 &&
+          !(p.lat === 0 && p.lon === 0)
+        );
+        if (valid.length < 2) throw new Error('Tidak cukup titik GPS valid.');
 
-        for (let i = 0; i < rawPoints.length; i += step) {
-          const p = rawPoints[i];
+        // Ensure chronological order if reversed
+        if (valid[0].timeMs > valid[valid.length - 1].timeMs) {
+          valid.sort((a, b) => a.timeMs - b.timeMs);
+        }
+
+        const step = valid.length > 3600 ? Math.ceil(valid.length / 3000) : 1;
+        const pts = [];
+        const t0 = valid[0].timeMs;
+        let cumGeoDist = 0;
+        let lastValidAlt = valid.find(p => p.alt != null)?.alt ?? 20;
+        let lastValidHr = valid.find(p => p.hr != null)?.hr ?? 144;
+
+        for (let i = 0; i < valid.length; i += step) {
+          const p = valid[i];
           const prev = pts.length > 0 ? pts[pts.length - 1] : null;
-          if (prev) cumDist += haversineMeters(prev.lat, prev.lon, p.lat, p.lon);
-          const dist = (p.dist != null && p.dist >= cumDist * 0.8) ? p.dist : cumDist;
+          if (prev) {
+            const segM = haversineMeters(prev.lat, prev.lon, p.lat, p.lon);
+            cumGeoDist += isFinite(segM) ? segM : 0;
+          }
+          const dist = (p.dist != null && p.dist >= cumGeoDist * 0.8) ? p.dist : cumGeoDist;
           const t = Math.max(prev ? prev.t + 0.1 : 0, (p.timeMs - t0) / 1000);
           const alt = p.alt != null ? p.alt : lastValidAlt;
           lastValidAlt = alt;
           const hr = p.hr != null ? p.hr : lastValidHr;
           lastValidHr = hr;
-          pts.push({ lat: p.lat, lon: p.lon, t, dist, alt, hr, speed: p.speed, cal: p.cal });
+          pts.push({
+            lat: p.lat,
+            lon: p.lon,
+            t,
+            dist,
+            geoDist: cumGeoDist,
+            ele: alt,
+            alt,
+            hr,
+            speed: p.speed,
+            cal: p.cal
+          });
         }
 
         const totalDist = Math.max(1, pts[pts.length - 1].dist);
+        const totalGeoDist = Math.max(1, pts[pts.length - 1].geoDist);
         const totalTime = Math.max(1, pts[pts.length - 1].t);
         const estTotalCal = sessionCalories > 0 ? sessionCalories : Math.round((totalDist / 1000) * 65);
 
@@ -1577,6 +1606,7 @@
           points: pts,
           kmMarkers,
           totalDist,
+          totalGeoDist,
           totalTime,
           totalCal: estTotalCal,
           minAlt: isFinite(minAlt) ? minAlt : 0,
@@ -1588,17 +1618,99 @@
           avgHr: Math.round(hrSum / pts.length),
           maxHr: Math.max(120, maxHr),
           sport: sport || 'RUN',
-          startDate: startDate || new Date(),
+          startDate: startDate || new Date(t0),
           sourceType,
           bounds: { minLat, maxLat, minLon, maxLon }
         };
       }
 
+      // Binary search on strictly monotonic pts[i].geoDist with exact linear interpolation
+      function getPointAtDist(pts, targetDist) {
+        if (!pts || pts.length === 0) return { lat: 0, lon: 0 };
+        if (targetDist <= pts[0].geoDist) return { lat: pts[0].lat, lon: pts[0].lon };
+        const last = pts[pts.length - 1];
+        if (targetDist >= last.geoDist) return { lat: last.lat, lon: last.lon };
+
+        let lo = 0, hi = pts.length - 1;
+        while (lo < hi - 1) {
+          const mid = (lo + hi) >> 1;
+          if (pts[mid].geoDist <= targetDist) lo = mid; else hi = mid;
+        }
+        const p0 = pts[lo], p1 = pts[hi];
+        const span = p1.geoDist - p0.geoDist;
+        const f = span > 1e-6 ? clamp((targetDist - p0.geoDist) / span, 0, 1) : 0;
+        return {
+          lat: p0.lat + (p1.lat - p0.lat) * f,
+          lon: p0.lon + (p1.lon - p0.lon) * f
+        };
+      }
+
+      // Linearly interpolate all telemetry fields using the exact same fraction f
+      function sampleAtTime(act, t) {
+        const pts = act.points;
+        if (t <= 0) return { ...pts[0], index: 0 };
+        if (t >= act.totalTime) return { ...pts[pts.length - 1], index: pts.length - 1 };
+
+        let lo = 0, hi = pts.length - 1;
+        while (lo < hi - 1) {
+          const mid = (lo + hi) >> 1;
+          if (pts[mid].t <= t) lo = mid; else hi = mid;
+        }
+        const p0 = pts[lo], p1 = pts[hi];
+        const span = p1.t - p0.t;
+        const f = span > 1e-6 ? clamp((t - p0.t) / span, 0, 1) : 0;
+        const ele = p0.ele + (p1.ele - p0.ele) * f;
+
+        return {
+          index: lo,
+          lat: p0.lat + (p1.lat - p0.lat) * f,
+          lon: p0.lon + (p1.lon - p0.lon) * f,
+          t,
+          dist: p0.dist + (p1.dist - p0.dist) * f,
+          geoDist: p0.geoDist + (p1.geoDist - p0.geoDist) * f,
+          ele,
+          alt: ele,
+          hr: Math.round(p0.hr + (p1.hr - p0.hr) * f),
+          speed: p0.speed + (p1.speed - p0.speed) * f,
+          pace: p0.pace + (p1.pace - p0.pace) * f,
+          grade: p0.grade + (p1.grade - p0.grade) * f,
+          cal: Math.round(p0.cal + (p1.cal - p0.cal) * f),
+          gainSoFar: Math.round(p0.gainSoFar + (p1.gainSoFar - p0.gainSoFar) * f),
+          color: p0.color
+        };
+      }
+
+      // Ground-Plane Compass Heading in degrees [0, 360) clockwise from North (0 = N, 90 = E, 180 = S, 270 = W)
+      function getRunnerGeoHeading(pts, curGeoDist) {
+        if (!pts || pts.length < 2) return state.smoothedGeoHeading;
+        const totalGeoDist = pts[pts.length - 1].geoDist;
+        const windows = [[6, 14], [12, 24], [2, 6], [25, 45]];
+
+        for (let w = 0; w < windows.length; w++) {
+          const backM = windows[w][0];
+          const fwdM = windows[w][1];
+          const dA = Math.max(0, curGeoDist - backM);
+          const dB = Math.min(totalGeoDist, curGeoDist + fwdM);
+          if (dB <= dA) continue;
+
+          const pA = getPointAtDist(pts, dA);
+          const pB = getPointAtDist(pts, dB);
+          const latRad = ((pA.lat + pB.lat) * 0.5) * Math.PI / 180;
+          const dEast = (pB.lon - pA.lon) * Math.cos(latRad) * 111320;
+          const dNorth = (pB.lat - pA.lat) * 111320;
+          const mag = Math.hypot(dEast, dNorth);
+
+          if (mag >= 2.5) {
+            return (Math.atan2(dEast, dNorth) * 180 / Math.PI + 360) % 360;
+          }
+        }
+        return state.smoothedGeoHeading;
+      }
+
       // =========================================================================
-      // 5. BUILT-IN DEMOS & AUTO AWS TERRARIUM DEM ELEVATION
+      // 6. BUILT-IN DEMOS & AUTO AWS TERRARIUM DEM ELEVATION
       // =========================================================================
       function createMountainTrailDemo() {
-        // Gunung Gede Trail (~10.5 km, 1400m -> 2400m -> loop)
         const waypoints = [
           [-6.7425, 107.0048, 1400],
           [-6.7485, 106.9990, 1550],
@@ -1635,7 +1747,6 @@
       }
 
       function createJakartaRecoveryDemo() {
-        // Jakarta Kuningan / Sudirman Loop (~5.28 km, flat)
         const waypoints = [
           [-6.2145, 106.8305, 14],
           [-6.2195, 106.8310, 16],
@@ -1730,7 +1841,6 @@
 
           if (tileMap.size === 0) throw new Error('Gagal mengunduh tile DEM dari AWS.');
 
-          // Decode and apply light 3-point smoothing
           const rawAlts = targetAct.points.map((p) => {
             const info = latLonToTilePixel(p.lat, p.lon);
             const data = tileMap.get(info.key);
@@ -1750,6 +1860,7 @@
             const next = rawAlts[Math.min(rawAlts.length - 1, i + 1)];
             const smoothAlt = (prev + curr * 2 + next) / 4;
             const p = targetAct.points[i];
+            p.ele = smoothAlt;
             p.alt = smoothAlt;
 
             if (p.alt < minAlt) minAlt = p.alt;
@@ -1792,58 +1903,8 @@
       }
 
       // =========================================================================
-      // 6. INTERPOLATION & 2D RINGAN CANVAS MAP RENDERER
+      // 7. 2D RINGAN CANVAS MAP RENDERER
       // =========================================================================
-      function getPointAtDistance(act, targetDistMeters) {
-        const pts = act.points;
-        if (!pts || pts.length === 0) return { lat: 0, lon: 0 };
-        if (targetDistMeters <= 0) return { lat: pts[0].lat, lon: pts[0].lon };
-        const last = pts[pts.length - 1];
-        if (targetDistMeters >= last.dist) return { lat: last.lat, lon: last.lon };
-
-        let lo = 0, hi = pts.length - 1;
-        while (lo < hi - 1) {
-          const mid = (lo + hi) >> 1;
-          if (pts[mid].dist <= targetDistMeters) lo = mid; else hi = mid;
-        }
-        const p0 = pts[lo], p1 = pts[hi];
-        const f = clamp((targetDistMeters - p0.dist) / Math.max(0.0001, p1.dist - p0.dist), 0, 1);
-        return {
-          lat: p0.lat + (p1.lat - p0.lat) * f,
-          lon: p0.lon + (p1.lon - p0.lon) * f
-        };
-      }
-
-      function getInterpolatedState(act, t) {
-        const pts = act.points;
-        if (t <= 0) return { ...pts[0], index: 0 };
-        if (t >= act.totalTime) return { ...pts[pts.length - 1], index: pts.length - 1 };
-
-        let lo = 0, hi = pts.length - 1;
-        while (lo < hi - 1) {
-          const mid = (lo + hi) >> 1;
-          if (pts[mid].t <= t) lo = mid; else hi = mid;
-        }
-        const p0 = pts[lo], p1 = pts[hi];
-        const f = clamp((t - p0.t) / Math.max(0.001, p1.t - p0.t), 0, 1);
-
-        return {
-          index: lo,
-          lat: p0.lat + (p1.lat - p0.lat) * f,
-          lon: p0.lon + (p1.lon - p0.lon) * f,
-          t,
-          dist: p0.dist + (p1.dist - p0.dist) * f,
-          alt: p0.alt + (p1.alt - p0.alt) * f,
-          hr: Math.round(p0.hr + (p1.hr - p0.hr) * f),
-          speed: p0.speed + (p1.speed - p0.speed) * f,
-          pace: p0.pace + (p1.pace - p0.pace) * f,
-          grade: p0.grade + (p1.grade - p0.grade) * f,
-          cal: Math.round(p0.cal + (p1.cal - p0.cal) * f),
-          gainSoFar: Math.round(p0.gainSoFar + (p1.gainSoFar - p0.gainSoFar) * f),
-          color: p0.color
-        };
-      }
-
       function latLonToWorld(lat, lon, zoom) {
         const scale = 256 * Math.pow(2, zoom);
         const x = ((lon + 180) / 360) * scale;
@@ -1905,7 +1966,6 @@
         const pts = act.points;
         const step = pts.length > 1800 ? Math.ceil(pts.length / 900) : 1;
 
-        // Subtle dark outline + uncompleted base route
         ctx.beginPath();
         for (let i = 0; i < pts.length; i += step) {
           const p = project(pts[i].lat, pts[i].lon);
@@ -1920,7 +1980,6 @@
         ctx.lineWidth = 9;
         ctx.stroke();
 
-        // Completed pace-colored route
         for (let i = 0; i < cur.index; i += step) {
           const next = Math.min(cur.index, i + step);
           const p0 = project(pts[i].lat, pts[i].lon);
@@ -1937,7 +1996,7 @@
       }
 
       // =========================================================================
-      // 7. LAZY 3D TERRAIN ENGINE (MAPLIBRE GL JS + AWS TERRARIUM)
+      // 8. LAZY 3D TERRAIN ENGINE (MAPLIBRE GL JS + AWS TERRARIUM)
       // =========================================================================
       function loadMapLibreScript() {
         return new Promise((resolve, reject) => {
@@ -1991,7 +2050,6 @@
         };
       }
 
-      // Strictly increasing line-gradient stops (zero setData() per frame!)
       function buildPaceLineGradient(act, progress) {
         if (progress <= 0.002) return 'rgba(0,0,0,0)';
         const p = clamp(progress, 0.002, 1);
@@ -2096,7 +2154,7 @@
       function update3DCamera(dt, instant) {
         if (state.mapMode !== '3d' || !map || !state.mapReady || !state.activity) return;
         const act = state.activity;
-        const cur = getInterpolatedState(act, state.currentTime);
+        const cur = sampleAtTime(act, state.currentTime);
 
         const progBucket = Math.round((cur.dist / Math.max(1, act.totalDist)) * 400);
         if (progBucket !== lastGradientBucket || instant) {
@@ -2109,23 +2167,19 @@
           } catch (_) {}
         }
 
-        // Look-ahead tangent (320m ahead) for smooth cinematic drone turns
-        const lookPt = getPointAtDistance(act, Math.min(act.totalDist, cur.dist + 320));
+        // Smooth Drone Chase look-ahead compass bearing (320m ahead)
+        const lookPt = getPointAtDist(act.points, Math.min(act.totalGeoDist, cur.geoDist + 320));
         let targetLon = cur.lon;
         let targetLat = cur.lat;
         let targetBearing = computeBearing(cur.lat, cur.lon, lookPt.lat, lookPt.lon);
         let targetZoom = 14.1;
 
-        if (state.cameraMode === 'orbit3d' || state.cameraMode === 'overview3d') {
+        if (state.cameraMode === 'orbit3d') {
           const b = act.bounds;
           targetLon = (b.minLon + b.maxLon) / 2;
           targetLat = (b.minLat + b.maxLat) / 2;
-          if (state.cameraMode === 'orbit3d') {
-            state.orbitAngle = (state.orbitAngle + dt * 10) % 360;
-            targetBearing = state.orbitAngle;
-          } else {
-            targetBearing = -15;
-          }
+          state.orbitAngle = (state.orbitAngle + dt * 10) % 360;
+          targetBearing = state.orbitAngle;
           targetZoom = 12.9;
         }
 
@@ -2154,7 +2208,7 @@
       }
 
       // =========================================================================
-      // 8. HUD RENDERER (VIRTUAL 1080x1920 + OFFSCREEN ELEVATION CACHE)
+      // 9. HUD RENDERER & GROUND-PLANE COMPASS -> CAMERA PROJECTION ARROW
       // =========================================================================
       function ensureElevationCache(act, chartW, chartH) {
         const key = `${act.points.length}_${act.minAlt.toFixed(1)}_${act.maxAlt.toFixed(1)}_${chartW}_${chartH}`;
@@ -2171,7 +2225,6 @@
         const plotH = chartH - padT - padB;
         const altSpan = Math.max(5, act.maxAlt - act.minAlt);
 
-        // Horizontal gridlines & Y labels
         ec.strokeStyle = 'rgba(148, 163, 184, 0.16)';
         ec.lineWidth = 1;
         ec.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -2189,7 +2242,6 @@
           ec.fillText(`${val}m`, padL - 8, gy);
         }
 
-        // X-axis distance labels
         ec.textAlign = 'center';
         ec.textBaseline = 'top';
         const totalKm = act.totalDist / 1000;
@@ -2199,7 +2251,6 @@
           ec.fillText(`${kmVal} km`, gx, padT + plotH + 6);
         }
 
-        // Dim static elevation silhouette
         const pts = act.points;
         const step = Math.max(1, Math.floor(pts.length / 260));
         ec.beginPath();
@@ -2227,125 +2278,59 @@
         ec.stroke();
       }
 
-      // Mathematically exact forward screen-space arrow (NEVER backwards, NO ctx.rotate)
-      function drawRunnerAndArrow(act, cur, project, dt) {
+      // Ground-Plane Compass Heading -> Camera Bearing/Pitch Projection (NEVER flips on 3D slopes)
+      function drawRunnerAndArrow(act, cur, project) {
         const p0 = project(cur.lat, cur.lon);
         if (!p0 || !isFinite(p0.x) || !isFinite(p0.y)) return;
 
-        const pts = act.points;
-        let dx = 0, dy = 0, found = false;
+        // 1. Compute exact ground-plane compass heading [0, 360) clockwise from North
+        const targetGeoHeading = getRunnerGeoHeading(act.points, cur.geoDist);
 
-        // Scan forward from cur.index + 1 for a point >= 8m along track AND >= 10.8px away on screen (up to 80m)
-        for (let i = cur.index + 1; i < pts.length; i++) {
-          const dTrack = pts[i].dist - cur.dist;
-          if (dTrack < 8) continue;
-          const p1 = project(pts[i].lat, pts[i].lon);
-          if (p1 && isFinite(p1.x) && isFinite(p1.y)) {
-            const vx = p1.x - p0.x;
-            const vy = p1.y - p0.y;
-            const screenLen = Math.hypot(vx, vy);
-            if (screenLen >= 10.8) {
-              dx = vx;
-              dy = vy;
-              found = true;
-              break;
-            }
-          }
-          if (dTrack >= 80) break;
-        }
+        // 2. Smooth ONLY in geographic compass space using shortest-arc wrapping
+        const alpha = state.snapArrow ? 1.0 : 0.45;
+        const diff = ((targetGeoHeading - state.smoothedGeoHeading + 540) % 360) - 180;
+        state.smoothedGeoHeading = (state.smoothedGeoHeading + diff * alpha + 360) % 360;
+        state.snapArrow = false;
 
-        // Fallback to last point
-        if (!found && cur.index < pts.length - 1) {
-          const last = pts[pts.length - 1];
-          const pLast = project(last.lat, last.lon);
-          if (pLast) {
-            const vx = pLast.x - p0.x;
-            const vy = pLast.y - p0.y;
-            if (Math.hypot(vx, vy) > 1.5) {
-              dx = vx;
-              dy = vy;
-              found = true;
-            }
-          }
-        }
+        // 3. Project smoothedGeoHeading into screen space using current camera bearing & pitch
+        const is3D = state.mapMode === '3d' && map && state.mapReady;
+        const camBearing = is3D ? map.getBearing() : 0;
+        const camPitch = is3D ? map.getPitch() : 0;
 
-        // Final-point fallback: backward tangent reversed
-        if (!found && cur.index > 0) {
-          for (let i = cur.index - 1; i >= 0; i--) {
-            if (cur.dist - pts[i].dist < 8 && i > 0) continue;
-            const pPrev = project(pts[i].lat, pts[i].lon);
-            if (pPrev) {
-              const vx = p0.x - pPrev.x;
-              const vy = p0.y - pPrev.y;
-              if (Math.hypot(vx, vy) > 1.5) {
-                dx = vx;
-                dy = vy;
-                found = true;
-                break;
-              }
-            }
-          }
-        }
-
-        if (found) {
-          const len = Math.hypot(dx, dy);
-          const targetUx = dx / len;
-          const targetUy = dy / len;
-
-          if (state.snapArrow) {
-            state.arrowUx = targetUx;
-            state.arrowUy = targetUy;
-            state.snapArrow = false;
-          } else {
-            const alpha = clamp(1 - Math.exp(-(dt || 0.033) * 14), 0.15, 0.75);
-            const sx = state.arrowUx + (targetUx - state.arrowUx) * alpha;
-            const sy = state.arrowUy + (targetUy - state.arrowUy) * alpha;
-            const sLen = Math.hypot(sx, sy);
-            if (sLen > 0.001) {
-              state.arrowUx = sx / sLen;
-              state.arrowUy = sy / sLen;
-            } else {
-              state.arrowUx = targetUx;
-              state.arrowUy = targetUy;
-            }
-          }
-        }
-
-        const ux = state.arrowUx;
-        const uy = state.arrowUy;
+        const relRad = (state.smoothedGeoHeading - camBearing) * Math.PI / 180;
+        const pitchScale = Math.max(0.38, Math.cos(camPitch * Math.PI / 180));
+        const rawX = Math.sin(relRad);
+        const rawY = -Math.cos(relRad) * pitchScale;
+        const len = Math.hypot(rawX, rawY) || 1;
+        const ux = rawX / len;
+        const uy = rawY / len;
         const px = -uy;
         const py = ux;
 
-        // Glowing orange runner marker
+        const rx = p0.x;
+        const ry = p0.y;
+        const r = 17;
+
+        // 4. Draw glowing orange runner marker + crisp white chevron directly from (ux, uy) & (px, py)
         ctx.save();
         ctx.beginPath();
-        ctx.arc(p0.x, p0.y, 26, 0, Math.PI * 2);
+        ctx.arc(rx, ry, 26, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(249, 115, 22, 0.28)';
         ctx.fill();
 
         ctx.beginPath();
-        ctx.arc(p0.x, p0.y, 17, 0, Math.PI * 2);
+        ctx.arc(rx, ry, r, 0, Math.PI * 2);
         ctx.fillStyle = '#f97316';
         ctx.fill();
         ctx.lineWidth = 3.5;
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
 
-        // Crisp white directional chevron drawn directly from (ux, uy) and (px, py)
-        const tipX = p0.x + ux * 11;
-        const tipY = p0.y + uy * 11;
-        const leftX = p0.x - ux * 7 + px * 8;
-        const leftY = p0.y - uy * 7 + py * 8;
-        const notchX = p0.x - ux * 3;
-        const notchY = p0.y - uy * 3;
-        const rightX = p0.x - ux * 7 - px * 8;
-        const rightY = p0.y - uy * 7 - py * 8;
-
         ctx.beginPath();
-        ctx.moveTo(tipX, tipY);
-        ctx.lineTo(leftX, leftY);
-        ctx.lineTo(notchX, notchY);
-        ctx.lineTo(rightX, rightY);
+        ctx.moveTo(rx + ux * (r * 0.62), ry + uy * (r * 0.62));                                            // Nose tip
+        ctx.lineTo(rx - ux * (r * 0.42) + px * (r * 0.44), ry - uy * (r * 0.42) + py * (r * 0.44));       // Back-right wing
+        ctx.lineTo(rx - ux * (r * 0.18), ry - uy * (r * 0.18));                                            // Tail inner notch
+        ctx.lineTo(rx - ux * (r * 0.42) - px * (r * 0.44), ry - uy * (r * 0.42) - py * (r * 0.44));       // Back-left wing
         ctx.closePath();
         ctx.fillStyle = '#ffffff';
         ctx.fill();
@@ -2358,8 +2343,8 @@
         const tw = ctx.measureText(calloutText).width;
         const pillW = tw + 34;
         const pillH = 42;
-        const pillX = clamp(p0.x - pillW / 2, 24, 1080 - pillW - 24);
-        const pillY = clamp(p0.y - 72, 250, 1180);
+        const pillX = clamp(rx - pillW / 2, 24, 1080 - pillW - 24);
+        const pillY = clamp(ry - 72, 250, 1180);
 
         roundRectPath(ctx, pillX, pillY, pillW, pillH, 21);
         ctx.fillStyle = 'rgba(11, 15, 25, 0.88)';
@@ -2375,10 +2360,10 @@
         ctx.restore();
       }
 
-      function renderCompositeFrame(isExportFrame, dt) {
+      function renderCompositeFrame(isExportFrame) {
         if (!state.activity) return;
         const act = state.activity;
-        const cur = getInterpolatedState(act, state.currentTime);
+        const cur = sampleAtTime(act, state.currentTime);
         const W = 1080, H = 1920;
 
         ctx.save();
@@ -2444,11 +2429,11 @@
             ctx.restore();
           }
 
-          // 3. Runner Marker + Forward Arrow + Floating Callout
-          drawRunnerAndArrow(act, cur, project, dt);
+          // 3. Runner Marker + Ground-Plane Compass Projected Arrow + Callout
+          drawRunnerAndArrow(act, cur, project);
         }
 
-        // Subtle top & bottom gradient scrims for readability
+        // Subtle top & bottom gradient scrims
         const topGrad = ctx.createLinearGradient(0, 0, 0, 320);
         topGrad.addColorStop(0, 'rgba(9, 13, 22, 0.72)');
         topGrad.addColorStop(1, 'rgba(9, 13, 22, 0)');
@@ -2462,7 +2447,6 @@
         ctx.fillStyle = botGrad;
         ctx.fillRect(0, H - 720, W, 720);
 
-        // Safe Zone Layout Offsets
         const padX = state.safeZoneLayout ? 48 : 34;
         const cardW = W - padX * 2;
         const topY = state.safeZoneLayout ? 132 : 54;
@@ -2476,7 +2460,6 @@
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
         ctx.stroke();
 
-        // Orange runner icon box
         roundRectPath(ctx, padX + 18, topY + 18, 78, 78, 18);
         ctx.fillStyle = '#f97316';
         ctx.fill();
@@ -2486,7 +2469,6 @@
         ctx.textBaseline = 'middle';
         ctx.fillText('⚡', padX + 57, topY + 59);
 
-        // Title & Subtitle
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = '#ffffff';
@@ -2500,7 +2482,6 @@
         ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText(`${dateStr}  •  ${act.sport}  •  ${speedDisp}x SPEED`, padX + 114, topY + 86);
 
-        // Right Elapsed Time
         ctx.textAlign = 'right';
         ctx.fillStyle = '#ffffff';
         ctx.font = '800 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -2539,7 +2520,6 @@
         ctx.fillStyle = '#cbd5e1';
         ctx.fillText('SLOW', barX + barW + 10, pillY + 19);
 
-        // Right Pill: KM X • X.XX km
         const curKmIdx = Math.max(1, Math.floor(cur.dist / 1000) + 1);
         const rightPillTxt = `KM ${curKmIdx}  •  ${(cur.dist / 1000).toFixed(2)} km`;
         ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -2565,7 +2545,6 @@
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
         ctx.stroke();
 
-        // Orange top progress bar inside glass card
         ctx.save();
         roundRectPath(ctx, padX, botY, cardW, botCardH, 28);
         ctx.clip();
@@ -2585,7 +2564,6 @@
         ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText('DISTANCE', padX + 24, r1Y + 20);
 
-        // Orange % pill
         const pctLabel = `${Math.round(progressRatio * 100)}%`;
         roundRectPath(ctx, padX + colHalfW - 58, r1Y + 2, 62, 26, 8);
         ctx.fillStyle = 'rgba(249, 115, 22, 0.2)';
@@ -2612,7 +2590,6 @@
         ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText(`dari ${(act.totalDist / 1000).toFixed(2)} km`, padX + 24, r1Y + 108);
 
-        // Vertical divider
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -2620,7 +2597,6 @@
         ctx.lineTo(padX + cardW / 2, r1Y + 112);
         ctx.stroke();
 
-        // Current Pace
         const paceX = padX + cardW / 2 + 24;
         ctx.fillStyle = '#94a3b8';
         ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -2643,7 +2619,6 @@
         ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText(`${kmh} km/h  •  Avg ${formatPace(act.avgPace)} /km`, paceX, r1Y + 108);
 
-        // Horizontal divider
         const r2Y = r1Y + 128;
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
         ctx.beginPath();
@@ -2657,7 +2632,6 @@
         const c2X = padX + 24 + col3W + 10;
         const c3X = padX + 24 + col3W * 2 + 18;
 
-        // Col 1: Heart Rate
         const zone = getHRZone(cur.hr, act.maxHr);
         ctx.fillStyle = '#94a3b8';
         ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -2692,7 +2666,6 @@
         ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText(`Avg ${act.avgHr} • Max ${act.maxHr}`, c1X, r2Y + 106);
 
-        // Col 2: Elevation
         ctx.fillStyle = '#94a3b8';
         ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText('ELEVATION', c2X, r2Y + 30);
@@ -2720,7 +2693,6 @@
         ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText(`Gain +${cur.gainSoFar}m`, c2X, r2Y + 106);
 
-        // Col 3: Calories
         ctx.fillStyle = '#94a3b8';
         ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.fillText('CALORIES', c3X, r2Y + 30);
@@ -2770,7 +2742,6 @@
         ensureElevationCache(act, chartW, chartH);
         ctx.drawImage(elevCacheCanvas, chartX, chartY);
 
-        // Live orange fill up to current distance
         const padL = 56, padR = 14, padT = 14, padB = 26;
         const plotW = chartW - padL - padR;
         const plotH = chartH - padT - padB;
@@ -2814,7 +2785,6 @@
         ctx.stroke();
         ctx.restore();
 
-        // Vertical cursor line + dot + floating elevation pill
         ctx.save();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
         ctx.lineWidth = 2;
@@ -2856,8 +2826,8 @@
           ctx.setLineDash([14, 10]);
           ctx.strokeRect(42, 125, W - 84, H - 375);
           ctx.fillStyle = 'rgba(244, 63, 94, 0.12)';
-          ctx.fillRect(W - 150, H - 720, 150, 480); // TikTok/Reels right action buttons
-          ctx.fillRect(0, H - 245, W, 245);        // Bottom caption area
+          ctx.fillRect(W - 150, H - 720, 150, 480);
+          ctx.fillRect(0, H - 245, W, 245);
           ctx.restore();
         }
 
@@ -2870,7 +2840,7 @@
         requestAnimationFrame(() => {
           renderPending = false;
           try {
-            renderCompositeFrame(false, 0.033);
+            renderCompositeFrame(false);
           } catch (err) {
             console.error('Render error:', err);
           }
@@ -2878,7 +2848,7 @@
       }
 
       // =========================================================================
-      // 9. PLAYBACK ENGINE, IDLE SLEEP & RESOLUTION MANAGEMENT
+      // 10. PLAYBACK ENGINE, IDLE SLEEP & RESOLUTION MANAGEMENT
       // =========================================================================
       function updateEngineStatusPill() {
         const pill = $('engineStatusPill');
@@ -2888,7 +2858,7 @@
           pill.innerHTML = '<span class="dot"></span> Exporting';
         } else if (state.isPlaying) {
           pill.className = 'pill pill-active';
-          pill.innerHTML = '<span class="dot"></span> Playing';
+          pill.innerHTML = '<span class="dot"></span> Aktif';
         } else {
           pill.className = 'pill pill-idle';
           pill.innerHTML = '<span class="dot"></span> Idle (Hemat GPU)';
@@ -2952,14 +2922,14 @@
           state.currentTime = state.activity.totalTime;
           update3DCamera(dt, false);
           updatePlaybackUI();
-          renderCompositeFrame(false, dt);
+          renderCompositeFrame(false);
           setPlaying(false);
           return;
         }
 
         update3DCamera(dt, false);
         updatePlaybackUI();
-        renderCompositeFrame(false, dt);
+        renderCompositeFrame(false);
         state.rafId = requestAnimationFrame(animationLoop);
       }
 
@@ -3119,7 +3089,7 @@
       }
 
       // =========================================================================
-      // 10. ANTI-OOM HD VIDEO EXPORTER (WEBCODECS MP4 + MEDIARECORDER FALLBACK)
+      // 11. ANTI-OOM HD VIDEO EXPORTER (WEBCODECS MP4 + MEDIARECORDER FALLBACK)
       // =========================================================================
       function loadMp4Muxer() {
         return new Promise((resolve, reject) => {
@@ -3242,7 +3212,7 @@
         state.snapArrow = true;
         update3DCamera(1 / fps, true);
         await waitForMap3DRender(120);
-        renderCompositeFrame(true, 1 / fps);
+        renderCompositeFrame(true);
 
         // Path A: Anti-OOM WebCodecs H.264 + mp4-muxer
         if (state.webcodecsH264Profile) {
@@ -3284,7 +3254,6 @@
             for (let f = 0; f < totalFrames; f++) {
               if (state.cancelExportFlag || encoderErr) break;
 
-              // Strict backpressure: prevent Android RAM OOM
               while (encoder.encodeQueueSize >= 2 && !state.cancelExportFlag && !encoderErr) {
                 await sleep(10);
               }
@@ -3293,7 +3262,7 @@
               state.currentTime = (f / Math.max(1, totalFrames - 1)) * state.activity.totalTime;
               update3DCamera(1 / fps, false);
               if (state.mapMode === '3d') await waitForMap3DRender(120);
-              renderCompositeFrame(true, 1 / fps);
+              renderCompositeFrame(true);
 
               const vf = new window.VideoFrame(hudCanvas, { timestamp: f * frameDurUs, duration: frameDurUs });
               try {
@@ -3359,7 +3328,7 @@
             state.currentTime = (f / Math.max(1, totalFrames - 1)) * state.activity.totalTime;
             update3DCamera(1 / fps, false);
             if (state.mapMode === '3d') await waitForMap3DRender(80);
-            renderCompositeFrame(true, 1 / fps);
+            renderCompositeFrame(true);
 
             const pct = Math.round(((f + 1) / totalFrames) * 100);
             if (pctTxt) pctTxt.textContent = `${pct}%`;
@@ -3384,10 +3353,9 @@
       }
 
       // =========================================================================
-      // 11. BIND ALL UI EVENTS FIRST (BEFORE LOADING DEMO / EXTERNAL LIBS)
+      // 12. BIND ALL UI EVENTS FIRST (BEFORE LOADING DEMO / EXTERNAL LIBS)
       // =========================================================================
       function bindAllEvents() {
-        // File upload & Drag-and-Drop
         on('fileInput', 'change', (e) => {
           const f = e.target.files && e.target.files[0];
           if (f) handleFileSelect(f);
@@ -3405,18 +3373,15 @@
           });
         }
 
-        // Demo & DEM buttons
         on('btnDemoMountain', 'click', () => loadDemo('mountain'));
         on('btnDemoJakarta', 'click', () => loadDemo('jakarta'));
         on('btnFetchDEM', 'click', () => fetchDemElevation(state.activity));
 
-        // Title input
         on('inputTitle', 'input', (e) => {
           state.title = e.target.value;
           requestSingleRender();
         });
 
-        // Playback controls
         on('btnPlayPause', 'click', togglePlay);
         on('btnReset', 'click', resetPlayback);
 
@@ -3442,7 +3407,6 @@
           btn.addEventListener('click', () => applyAutoFitDuration(parseInt(btn.dataset.dur, 10)));
         });
 
-        // Mode Ringan HP
         on('toggleLightMode', 'change', (e) => {
           state.mobileLightMode = e.target.checked;
           applyPreviewResolution();
@@ -3450,7 +3414,6 @@
           requestSingleRender();
         });
 
-        // Map Mode, Style & 3D Camera
         on('btnMode2D', 'click', () => setMapMode('2d'));
         on('btnMode3D', 'click', () => setMapMode('3d'));
 
@@ -3478,7 +3441,6 @@
           requestSingleRender();
         });
 
-        // IG / TikTok Safe Zone
         on('toggleSafeZoneLayout', 'change', (e) => {
           state.safeZoneLayout = e.target.checked;
           requestSingleRender();
@@ -3489,7 +3451,6 @@
           requestSingleRender();
         });
 
-        // Export controls
         on('selectExportRes', 'change', (e) => {
           state.exportResolution = e.target.value;
           const badge = $('exportResBadge');
@@ -3501,7 +3462,7 @@
       }
 
       // =========================================================================
-      // 12. BOOTSTRAP
+      // 13. BOOTSTRAP
       // =========================================================================
       function initApp() {
         try {
