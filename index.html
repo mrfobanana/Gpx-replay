@@ -1051,7 +1051,11 @@
         camBearing: 0,
         camPitch: 58,
         camZoom: 13.8,
-        orbitAngle: -20
+        orbitAngle: -20,
+
+        // Screen-space runner directional arrow state
+        runnerArrowAngle: -Math.PI / 2,
+        snapArrow: true
       };
 
       const exportCanvas = document.getElementById('exportCanvas');
@@ -1644,6 +1648,27 @@
       // =========================================================================
       // 5. INTERPOLATION & 2D RINGAN CANVAS MAP RENDERER
       // =========================================================================
+      function getPointAtDistance(act, targetDistMeters) {
+        const pts = act.points;
+        if (!pts || pts.length === 0) return { lat: 0, lon: 0 };
+        if (targetDistMeters <= 0) return { lat: pts[0].lat, lon: pts[0].lon };
+        const last = pts[pts.length - 1];
+        if (targetDistMeters >= last.dist) return { lat: last.lat, lon: last.lon };
+
+        let lo = 0, hi = pts.length - 1;
+        while (lo < hi - 1) {
+          const mid = (lo + hi) >> 1;
+          if (pts[mid].dist <= targetDistMeters) lo = mid; else hi = mid;
+        }
+        const p0 = pts[lo], p1 = pts[hi];
+        const seg = Math.max(0.0001, p1.dist - p0.dist);
+        const f = clamp((targetDistMeters - p0.dist) / seg, 0, 1);
+        return {
+          lat: p0.lat + (p1.lat - p0.lat) * f,
+          lon: p0.lon + (p1.lon - p0.lon) * f
+        };
+      }
+
       function getInterpolatedState(act, t) {
         const pts = act.points;
         if (t <= 0) return { ...pts[0], index: 0, bearing: computeBearing(pts[0].lat, pts[0].lon, pts[1].lat, pts[1].lon) };
@@ -2049,7 +2074,7 @@
         }
       }
 
-      function renderCompositeFrame(isExportFrame = false) {
+      function renderCompositeFrame(isExportFrame = false, dt = 0.033) {
         const act = state.activity;
         if (!act) return;
 
@@ -2074,55 +2099,52 @@
         } else {
           projectFn = render2DMap(act, cur);
         }
+          // Moving Runner Directional Arrow (Computed strictly in 2D Screen Pixel Space)
+          const rp = projectFn(cur.lon, cur.lat);
+          let dx = 0, dy = 0, foundDir = false;
 
-        // Subtle vignette for HUD legibility
-        const vigTop = ctx.createLinearGradient(0, 0, 0, 340);
-        vigTop.addColorStop(0, 'rgba(9,13,22,0.72)');
-        vigTop.addColorStop(1, 'rgba(9,13,22,0)');
-        ctx.fillStyle = vigTop;
-        ctx.fillRect(0, 0, W, 340);
-
-        const vigBot = ctx.createLinearGradient(0, H - 780, 0, H);
-        vigBot.addColorStop(0, 'rgba(9,13,22,0)');
-        vigBot.addColorStop(1, 'rgba(9,13,22,0.88)');
-        ctx.fillStyle = vigBot;
-        ctx.fillRect(0, H - 780, W, 780);
-
-        // 2. Map Pins (Start, Finish, KM Milestones, Runner Arrow, Callout Bubble)
-        if (projectFn) {
-          const startP = projectFn(act.points[0].lon, act.points[0].lat);
-          // Start pin
-          ctx.beginPath();
-          ctx.arc(startP.x, startP.y, 14, 0, Math.PI * 2);
-          ctx.fillStyle = '#10b981';
-          ctx.fill();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '800 15px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('S', startP.x, startP.y + 1);
-
-          // KM milestones
-          for (const mk of act.kmMarkers) {
-            const mp = projectFn(mk.lon, mk.lat);
-            const passed = cur.t >= mk.t;
-            ctx.beginPath();
-            ctx.arc(mp.x, mp.y, 13, 0, Math.PI * 2);
-            ctx.fillStyle = passed ? '#f97316' : 'rgba(15,23,42,0.85)';
-            ctx.fill();
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = '#ffffff';
-            ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '800 14px sans-serif';
-            ctx.fillText(String(mk.km), mp.x, mp.y + 1);
+          // Distance-based forward look-ahead (anti GPS-jitter & hairpin-safe)
+          if (cur.dist < act.totalDist - 5) {
+            const lookSteps = [20, 35, 55, 80];
+            for (let s = 0; s < lookSteps.length; s++) {
+              const aheadGeo = getPointAtDistance(act, Math.min(act.totalDist, cur.dist + lookSteps[s]));
+              const aheadPx = projectFn(aheadGeo.lon, aheadGeo.lat);
+              const vx = aheadPx.x - rp.x;
+              const vy = aheadPx.y - rp.y;
+              if (Math.hypot(vx, vy) >= 6) {
+                dx = vx; dy = vy; foundDir = true;
+                break;
+              }
+            }
           }
 
-          // Moving Runner Directional Arrow
-          const rp = projectFn(cur.lon, cur.lat);
+          // Near end of track or tiny forward pixel displacement: look backward & point forward
+          if (!foundDir) {
+            const backSteps = [25, 45, 70];
+            for (let s = 0; s < backSteps.length; s++) {
+              const backGeo = getPointAtDistance(act, Math.max(0, cur.dist - backSteps[s]));
+              const backPx = projectFn(backGeo.lon, backGeo.lat);
+              const vx = rp.x - backPx.x;
+              const vy = rp.y - backPx.y;
+              if (Math.hypot(vx, vy) >= 2) {
+                dx = vx; dy = vy; foundDir = true;
+                break;
+              }
+            }
+          }
+
+          if (foundDir && Math.hypot(dx, dy) >= 2) {
+            const targetAngle = Math.atan2(dy, dx);
+            if (state.snapArrow || (!state.isPlaying && !isExportFrame)) {
+              state.runnerArrowAngle = targetAngle;
+              state.snapArrow = false;
+            } else {
+              // Shortest-arc smooth rotation
+              const diff = ((targetAngle - state.runnerArrowAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+              state.runnerArrowAngle += diff * (1 - Math.exp(-12 * Math.max(0.008, dt)));
+            }
+          }
+
           ctx.save();
           ctx.translate(rp.x, rp.y);
           ctx.beginPath();
@@ -2136,12 +2158,15 @@
           ctx.lineWidth = 3.5;
           ctx.strokeStyle = '#ffffff';
           ctx.stroke();
-          ctx.rotate((cur.bearing * Math.PI) / 180);
+
+          // Exact arrow geometry pointing strictly along +X axis to match Math.atan2(dy, dx)
+          ctx.rotate(state.runnerArrowAngle);
+          const ar = 17;
           ctx.beginPath();
-          ctx.moveTo(0, -10);
-          ctx.lineTo(7, 7);
-          ctx.lineTo(0, 3);
-          ctx.lineTo(-7, 7);
+          ctx.moveTo(ar * 0.62, 0);
+          ctx.lineTo(-ar * 0.42, -ar * 0.46);
+          ctx.lineTo(-ar * 0.18, 0);
+          ctx.lineTo(-ar * 0.42, ar * 0.46);
           ctx.closePath();
           ctx.fillStyle = '#ffffff';
           ctx.fill();
@@ -2572,14 +2597,14 @@
         if (state.currentTime >= state.activity.totalTime) {
           state.currentTime = state.activity.totalTime;
           update3DCamera(dt, false);
-          renderCompositeFrame(false);
+          renderCompositeFrame(false, dt);
           updatePlaybackUI();
           setPlaying(false);
           return;
         }
 
         update3DCamera(dt, false);
-        renderCompositeFrame(false);
+        renderCompositeFrame(false, dt);
         updatePlaybackUI();
         requestAnimationFrame(animationLoop);
       }
@@ -2648,8 +2673,9 @@
 
         state.currentTime = 0;
         state.orbitAngle = -20;
+        state.snapArrow = true;
         update3DCamera(1 / fps, true);
-        renderCompositeFrame(true);
+        renderCompositeFrame(true, 1 / fps);
 
         // PRIMARY: WebCodecs H.264 + mp4-muxer
         if (state.webcodecsH264Profile) {
@@ -2684,7 +2710,7 @@
               if (state.cancelExportFlag) break;
               state.currentTime = (f / Math.max(1, totalFrames - 1)) * state.activity.totalTime;
               update3DCamera(1 / fps, false);
-              renderCompositeFrame(true);
+              renderCompositeFrame(true, 1 / fps);
 
               const vf = new VideoFrame(exportCanvas, { timestamp: f * frameDurUs, duration: frameDurUs });
               encoder.encode(vf, { keyFrame: f % (fps * 2) === 0 });
@@ -2734,7 +2760,7 @@
             if (state.cancelExportFlag) break;
             state.currentTime = (f / Math.max(1, totalFrames - 1)) * state.activity.totalTime;
             update3DCamera(1 / fps, false);
-            renderCompositeFrame(true);
+            renderCompositeFrame(true, 1 / fps);
             const pct = Math.round(((f + 1) / totalFrames) * 100);
             pctTxt.textContent = `${pct}%`;
             progBar.style.width = `${pct}%`;
@@ -2787,6 +2813,7 @@
         state.currentTime = 0;
         state.title = title;
         state.elevSource = act.sourceType;
+        state.snapArrow = true;
         elevCacheKey = '';
 
         document.getElementById('inputTitle').value = title;
@@ -2808,7 +2835,11 @@
       async function handleFile(file) {
         if (!file) return;
         const name = file.name.toLowerCase();
-        const baseTitle = file.name.replace(/\.(fit|gpx|tcx)$/i, '').replace(/[_-]+/g, ' ');
+        let baseTitle = file.name.replace(/\.(fit|gpx|tcx)$/i, '').replace(/[_-]+/g, ' ').trim();
+        // Clean messy ISO timestamp filenames (e.g., "2026 12 23T15 54 33+07 00")
+        if (/^\d{4}\s\d{2}\s\d{2}T\d{2}/i.test(baseTitle)) {
+          baseTitle = 'Aktivitas Lari';
+        }
         try {
           let act;
           if (name.endsWith('.fit')) {
@@ -2869,6 +2900,16 @@
       document.getElementById('btnReset').addEventListener('click', () => {
         setPlaying(false);
         state.currentTime = 0;
+        state.snapArrow = true;
+        update3DCamera(0.016, true);
+        updatePlaybackUI();
+        requestRender();
+      });
+
+      timelineSlider.addEventListener('input', (e) => {
+        if (!state.activity) return;
+        state.currentTime = (parseInt(e.target.value, 10) / 1000) * state.activity.totalTime;
+        state.snapArrow = true;
         update3DCamera(0.016, true);
         updatePlaybackUI();
         requestRender();
@@ -2904,12 +2945,14 @@
 
       document.getElementById('btnMode2D').addEventListener('click', () => {
         state.mapMode = '2d';
+        state.snapArrow = true;
         updateMapModeUI();
         requestRender();
       });
 
       document.getElementById('btnMode3D').addEventListener('click', async () => {
         state.mapMode = '3d';
+        state.snapArrow = true;
         updateMapModeUI();
         const ok = await ensureMapLibre3D();
         if (ok) {
