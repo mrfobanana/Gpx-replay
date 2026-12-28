@@ -3,34 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FIT Replay Studio Pro — Peta Telemetri 2D/3D & Ekspor Video HD</title>
+  <title>FIT Replay Studio Pro — Peta Telemetri 2D/3D &amp; Ekspor Video HD</title>
 
   <!-- Open Graph Meta Tags untuk Preview Link WhatsApp & Media Sosial -->
-  <meta property="og:title" content="FIT Replay Studio Pro — Peta Telemetri Lari 2D/3D & MP4 Reels" />
-  <meta property="og:description" content="Ubah file .FIT, .GPX, dan .TCX menjadi animasi peta 2D/3D Terrain dengan HUD pace, detak jantung, elevasi real-time, dan ekspor video HD untuk Instagram Reels & TikTok." />
+  <meta property="og:title" content="FIT Replay Studio Pro — Peta Telemetri Lari 2D/3D &amp; MP4 Reels" />
+  <meta property="og:description" content="Ubah file .FIT, .GPX, dan .TCX menjadi animasi peta 2D/3D Terrain dengan HUD pace, detak jantung, elevasi real-time, dan ekspor video HD untuk Instagram Reels &amp; TikTok." />
   <meta property="og:type" content="website" />
 
   <style>
     :root {
-      --bg-main: #0b0f19;
-      --bg-card: #121826;
-      --bg-card-2: #182032;
-      --bg-input: #0a0e17;
+      --bg-main: #0b1120;
+      --bg-card: #111827;
+      --bg-card-2: #1e293b;
+      --bg-input: #090e1a;
       --border: #263147;
-      --border-strong: #354461;
-      --text-main: #f1f5f9;
+      --border-strong: #374663;
+      --text-main: #f8fafc;
       --text-muted: #94a3b8;
       --text-dim: #64748b;
       --accent: #f97316;
       --accent-hover: #ea580c;
       --accent-soft: rgba(249, 115, 22, 0.16);
       --green: #10b981;
-      --green-soft: rgba(16, 185, 129, 0.15);
       --rose: #f43f5e;
       --sky: #38bdf8;
       --radius-lg: 18px;
       --radius-md: 12px;
-      --radius-sm: 8px;
     }
 
     * {
@@ -55,12 +53,27 @@
       color: inherit;
     }
 
+    /* Diagnostic Error Banner (hidden unless runtime error occurs) */
+    #errorBanner {
+      display: none;
+      background: #881337;
+      color: #ffe4e6;
+      border-bottom: 1px solid #f43f5e;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 9999;
+    }
+
     /* Header */
     .app-header {
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(11, 15, 25, 0.92);
+      background: rgba(11, 17, 32, 0.94);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
@@ -280,7 +293,7 @@
       aspect-ratio: 9 / 16;
       border-radius: 22px;
       border: 2px solid var(--border-strong);
-      background-color: #090d16;
+      background-color: #090e1a;
       box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75);
     }
 
@@ -361,14 +374,15 @@
       gap: 6px;
       transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
       min-height: 38px;
+      user-select: none;
     }
 
     .btn:active {
-      transform: scale(0.98);
+      transform: scale(0.97);
     }
 
     .btn:hover {
-      background: #222d44;
+      background: #27354d;
       border-color: #4b5e82;
     }
 
@@ -399,26 +413,28 @@
     }
 
     .btn-danger {
-      background: rgba(159, 18, 57, 0.5);
-      border-color: rgba(244, 63, 94, 0.5);
+      background: rgba(159, 18, 57, 0.55);
+      border-color: rgba(244, 63, 94, 0.55);
       color: #fecdd3;
     }
 
     .btn-sm {
       padding: 6px 10px;
       font-size: 11.5px;
-      min-height: 32px;
+      min-height: 34px;
       border-radius: 9px;
     }
 
     .btn-chip {
-      padding: 5px 9px;
+      padding: 5px 10px;
       font-size: 11.5px;
-      min-height: 30px;
+      min-height: 32px;
       border-radius: 8px;
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-muted);
+      cursor: pointer;
+      font-weight: 700;
     }
 
     .btn-chip.active {
@@ -492,7 +508,7 @@
 
     .select-box option {
       background: #0f172a;
-      color: #f1f5f9;
+      color: #f8fafc;
     }
 
     /* Range Slider */
@@ -589,10 +605,11 @@
       transform: translateX(20px);
     }
 
-    /* Dropzone */
+    /* Android-friendly Dropzone Label */
     .dropzone {
+      display: block;
       border: 2px dashed var(--border-strong);
-      background: rgba(10, 14, 23, 0.7);
+      background: rgba(9, 14, 26, 0.75);
       border-radius: var(--radius-md);
       padding: 16px 12px;
       text-align: center;
@@ -603,7 +620,7 @@
 
     .dropzone:hover, .dropzone.dragover {
       border-color: var(--accent);
-      background: rgba(249, 115, 22, 0.08);
+      background: rgba(249, 115, 22, 0.1);
     }
 
     .dropzone-title {
@@ -690,7 +707,7 @@
       display: none !important;
     }
 
-    /* Hidden MapLibre Render Host */
+    /* Hidden MapLibre Render Container */
     #maplibreHost {
       position: fixed;
       left: -9999px;
@@ -702,7 +719,7 @@
       overflow: hidden;
     }
 
-    /* Toast */
+    /* Toast Notifications */
     #toastContainer {
       position: fixed;
       bottom: 18px;
@@ -735,6 +752,9 @@
 </head>
 <body>
 
+  <!-- Hidden Diagnostic Error Banner -->
+  <div id="errorBanner"></div>
+
   <!-- Header -->
   <header class="app-header">
     <div class="header-inner">
@@ -764,7 +784,7 @@
   <!-- Main Workspace -->
   <main class="workspace">
 
-    <!-- PREVIEW & PLAYBACK COLUMN (First on mobile for instant visual feedback) -->
+    <!-- PREVIEW & PLAYBACK COLUMN -->
     <section class="col-preview">
       <div class="stage-card">
         <div class="canvas-wrap">
@@ -785,26 +805,26 @@
 
         <div class="controls-row">
           <div class="btn-group">
-            <button id="btnPlayPause" class="btn btn-primary">▶ Play</button>
-            <button id="btnReset" class="btn">↺ Reset</button>
+            <button id="btnPlayPause" type="button" class="btn btn-primary">▶ Play</button>
+            <button id="btnReset" type="button" class="btn">↺ Reset</button>
           </div>
           <div class="btn-group" id="speedBtnGroup">
-            <button class="btn-chip" data-speed="1">1x</button>
-            <button class="btn-chip" data-speed="5">5x</button>
-            <button class="btn-chip" data-speed="10">10x</button>
-            <button class="btn-chip" data-speed="25">25x</button>
-            <button class="btn-chip active" data-speed="50">50x</button>
-            <button class="btn-chip" data-speed="100">100x</button>
+            <button type="button" class="btn-chip" data-speed="1">1x</button>
+            <button type="button" class="btn-chip" data-speed="5">5x</button>
+            <button type="button" class="btn-chip" data-speed="10">10x</button>
+            <button type="button" class="btn-chip" data-speed="25">25x</button>
+            <button type="button" class="btn-chip active" data-speed="50">50x</button>
+            <button type="button" class="btn-chip" data-speed="100">100x</button>
           </div>
         </div>
 
         <div class="controls-row" style="margin-bottom:0;">
           <span style="font-size:11px; font-weight:700; color:var(--text-muted);">DURASI REELS (AUTO-FIT):</span>
           <div class="btn-group" id="durationBtnGroup">
-            <button class="btn-chip" data-dur="15">15s</button>
-            <button class="btn-chip active" data-dur="30">30s Ideal</button>
-            <button class="btn-chip" data-dur="45">45s</button>
-            <button class="btn-chip" data-dur="60">60s</button>
+            <button type="button" class="btn-chip" data-dur="15">15s</button>
+            <button type="button" class="btn-chip active" data-dur="30">30s Ideal</button>
+            <button type="button" class="btn-chip" data-dur="45">45s</button>
+            <button type="button" class="btn-chip" data-dur="60">60s</button>
           </div>
         </div>
       </div>
@@ -834,15 +854,16 @@
           </h2>
         </div>
 
-        <div id="dropzone" class="dropzone">
+        <!-- Android-friendly <label for="fileInput"> -->
+        <label for="fileInput" id="dropzone" class="dropzone">
           <div class="dropzone-title">📂 Ketuk atau Tarik File .FIT / .GPX / .TCX</div>
           <div class="dropzone-sub">100% diproses lokal di browser Anda (aman &amp; privat)</div>
-          <input id="fileInput" type="file" accept=".fit,.gpx,.tcx" class="hidden" />
-        </div>
+        </label>
+        <input id="fileInput" type="file" accept=".fit,.gpx,.tcx,.xml,application/octet-stream,*/*" class="hidden" />
 
         <div class="grid-2" style="margin-bottom:10px;">
-          <button id="btnDemoMountain" class="btn btn-sm">⛰️ Demo Trail 3D</button>
-          <button id="btnDemoJakarta" class="btn btn-sm">🏙️ Demo Jakarta</button>
+          <button id="btnDemoMountain" type="button" class="btn btn-sm">⛰️ Demo Trail 3D</button>
+          <button id="btnDemoJakarta" type="button" class="btn btn-sm">🏙️ Demo Jakarta</button>
         </div>
 
         <div class="field">
@@ -851,8 +872,8 @@
         </div>
 
         <div class="info-bar">
-          <span id="elevSourceInfo">Elevasi: FIT/GPS</span>
-          <button id="btnFetchDEM" class="btn btn-sm">🏔️ Ambil Elevasi DEM 3D</button>
+          <span id="elevSourceInfo">Elevasi: Demo 3D</span>
+          <button id="btnFetchDEM" type="button" class="btn btn-sm">🏔️ Ambil Elevasi DEM 3D</button>
         </div>
       </div>
 
@@ -864,8 +885,8 @@
             2. Peta &amp; Mode 3D Terrain
           </h2>
           <div class="segmented">
-            <button id="btnMode2D" class="seg-btn active">2D Ringan</button>
-            <button id="btnMode3D" class="seg-btn">3D Terrain</button>
+            <button id="btnMode2D" type="button" class="seg-btn active">2D Ringan</button>
+            <button id="btnMode3D" type="button" class="seg-btn">3D Terrain</button>
           </div>
         </div>
 
@@ -882,8 +903,9 @@
           <div class="field">
             <label class="field-label" for="selectCameraMode">Mode Kamera Drone 3D</label>
             <select id="selectCameraMode" class="select-box">
-              <option value="follow3d">3D Drone Follow (Sinematik Smooth)</option>
+              <option value="follow3d">3D Follow Drone (Sinematik Smooth)</option>
               <option value="orbit3d">3D Orbit (Putar Mengelilingi Rute)</option>
+              <option value="overview3d">3D Overview (Seluruh Rute)</option>
             </select>
           </div>
 
@@ -955,7 +977,7 @@
           </select>
         </div>
 
-        <button id="btnExportMP4" class="btn btn-export">🎬 Ekspor Video HD (MP4)</button>
+        <button id="btnExportMP4" type="button" class="btn btn-export">🎬 Ekspor Video HD (MP4)</button>
 
         <div id="exportProgressBox" class="progress-box">
           <div class="progress-head">
@@ -967,7 +989,7 @@
           </div>
           <div class="meta-row">
             <span id="exportMetaText">Frame 0 / 0</span>
-            <button id="btnCancelExport" class="btn btn-danger btn-sm">Batalkan</button>
+            <button id="btnCancelExport" type="button" class="btn btn-danger btn-sm">Batalkan</button>
           </div>
         </div>
       </div>
@@ -986,7 +1008,35 @@
       'use strict';
 
       // =========================================================================
-      // 1. STATE & DEVICE DETECTION
+      // 0. SAFE DOM HELPERS & DIAGNOSTIC ERROR HANDLER
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+
+      function on(id, eventName, handler) {
+        const el = $(id);
+        if (el) {
+          el.addEventListener(eventName, function (e) {
+            try {
+              handler(e);
+            } catch (err) {
+              console.error('UI Handler Error [' + id + ']:', err);
+              showToast('Terjadi kesalahan: ' + (err.message || err), 'err');
+            }
+          });
+        }
+      }
+
+      window.onerror = function (msg, src, line) {
+        const banner = $('errorBanner');
+        if (banner) {
+          banner.style.display = 'block';
+          banner.textContent = 'Peringatan Skrip: ' + msg + (line ? ' (baris ' + line + ')' : '');
+        }
+        return false;
+      };
+
+      // =========================================================================
+      // 1. STATE & CONFIGURATION
       // =========================================================================
       const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
 
@@ -994,7 +1044,7 @@
         satellite: {
           name: 'Satellite',
           bg: '#0c1322',
-          routeBase: 'rgba(255, 255, 255, 0.38)',
+          routeBase: 'rgba(255, 255, 255, 0.36)',
           tileUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
           urlFn: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
         },
@@ -1017,6 +1067,7 @@
       const state = {
         activity: null,
         isPlaying: false,
+        rafId: null,
         currentTime: 0,
         speedMultiplier: 50,
         targetVideoSec: 30,
@@ -1024,7 +1075,7 @@
         exportResolution: isMobileDevice ? '720p' : '1080p',
         canvasWidth: isMobileDevice ? 540 : 720,
         canvasHeight: isMobileDevice ? 960 : 1280,
-        mapMode: isMobileDevice ? '2d' : '2d', // Boot cleanly in 2D Ringan; lazy-load 3D on demand
+        mapMode: '2d',
         mapStyle: 'satellite',
         cameraMode: 'follow3d',
         terrainExaggeration: 1.5,
@@ -1032,7 +1083,6 @@
         safeZoneLayout: true,
         showSafeZoneGuide: false,
         title: 'Gunung Gede Trail',
-        sport: 'TRAIL',
         elevSource: 'Demo 3D',
         lastFrameTs: 0,
         lastRenderTs: 0,
@@ -1041,28 +1091,26 @@
         webcodecsH264Profile: null,
 
         // 3D MapLibre lazy state
-        mapLibreLoaded: false,
         mapLibreLoading: false,
         mapReady: false,
 
         // Smooth dt-damped 3D camera state
-        camLon: 106.98,
-        camLat: -6.78,
+        camLon: 106.99,
+        camLat: -6.76,
         camBearing: 0,
-        camPitch: 58,
         camZoom: 13.8,
         orbitAngle: -20,
 
-        // Screen-space runner directional arrow state
+        // Screen-space runner directional arrow
         runnerArrowAngle: -Math.PI / 2,
         snapArrow: true
       };
 
-      const exportCanvas = document.getElementById('exportCanvas');
+      const exportCanvas = $('exportCanvas');
       const ctx = exportCanvas.getContext('2d', { alpha: false });
-      const timelineSlider = document.getElementById('timelineSlider');
-      const uiCurrentTime = document.getElementById('uiCurrentTime');
-      const uiTotalTime = document.getElementById('uiTotalTime');
+      const timelineSlider = $('timelineSlider');
+      const uiCurrentTime = $('uiCurrentTime');
+      const uiTotalTime = $('uiTotalTime');
 
       let map = null;
       let renderPending = false;
@@ -1075,10 +1123,11 @@
       let elevCacheKey = '';
 
       // =========================================================================
-      // 2. HELPERS & FORMATTING
+      // 2. UTILITY & FORMATTING HELPERS
       // =========================================================================
-      function showToast(msg, type = 'info') {
-        const container = document.getElementById('toastContainer');
+      function showToast(msg, type) {
+        const container = $('toastContainer');
+        if (!container) return;
         const el = document.createElement('div');
         el.className = 'toast ' + (type === 'ok' ? 'toast-ok' : type === 'warn' ? 'toast-warn' : type === 'err' ? 'toast-err' : '');
         el.textContent = msg;
@@ -1128,15 +1177,13 @@
         return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
       }
 
-      function shortestAngleDiff(from, to) {
-        let diff = ((to - from + 540) % 360) - 180;
-        return diff;
+      function shortestAngleDiffDeg(from, to) {
+        return ((to - from + 540) % 360) - 180;
       }
 
       function paceToColor(paceSecPerKm, minPace, maxPace) {
         const span = Math.max(60, maxPace - minPace);
         const t = clamp((paceSecPerKm - minPace) / span, 0, 1);
-        // 0 = fast (emerald green), 0.33 = yellow, 0.66 = orange, 1 = slow (red)
         const stops = [
           [16, 185, 129],
           [234, 179, 8],
@@ -1159,6 +1206,18 @@
         if (pct < 0.8) return { label: 'Z3', color: '#eab308' };
         if (pct < 0.9) return { label: 'Z4', color: '#f97316' };
         return { label: 'Z5', color: '#ef4444' };
+      }
+
+      function cleanActivityFilename(filename, startDate, sport) {
+        let base = filename.replace(/\.(fit|gpx|tcx|xml)$/i, '').replace(/[_-]+/g, ' ').trim();
+        const isTimestampName = /^\d{4}[\s\-_]?\d{2}[\s\-_]?\d{2}(T|\s|$)/i.test(base) || /^\d{8,}$/.test(base);
+        if (!base || isTimestampName) {
+          const d = startDate instanceof Date && !isNaN(startDate.getTime()) ? startDate : new Date();
+          const dateLabel = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+          const prefix = sport === 'TRAIL' ? 'Trail Run' : sport === 'BIKE' ? 'Cycling' : 'Run';
+          return `${prefix} • ${dateLabel}`;
+        }
+        return base.slice(0, 36);
       }
 
       // =========================================================================
@@ -1201,10 +1260,58 @@
           return null;
         }
 
+        function readDataRecord(def, forcedTs) {
+          const row = {};
+          for (let i = 0; i < def.fields.length; i++) {
+            const f = def.fields[i];
+            if (offset + f.size > endOffset) return null;
+            row[f.num] = readFieldVal(dv, offset, f.size, f.base, def.le);
+            offset += f.size;
+          }
+          offset += def.devBytes;
+
+          if (def.globalMsgNum === 18) { // session
+            if (row[11] != null && row[11] !== 0xFFFF) totalCaloriesSession = row[11];
+            if (row[5] === 1) sportName = 'RUN';
+            else if (row[5] === 2) sportName = 'BIKE';
+            else if (row[5] === 11) sportName = 'WALK';
+            return null;
+          }
+
+          if (def.globalMsgNum !== 20) return null; // record message
+
+          const ts = forcedTs !== null ? forcedTs : (row[253] != null && row[253] !== 0xFFFFFFFF ? row[253] : lastTimestamp);
+          if (ts) lastTimestamp = ts;
+
+          const latRaw = row[0];
+          const lonRaw = row[1];
+          if (latRaw == null || lonRaw == null || latRaw === 0x7FFFFFFF || lonRaw === 0x7FFFFFFF) return null;
+
+          const lat = latRaw * SEMI_TO_DEG;
+          const lon = lonRaw * SEMI_TO_DEG;
+          if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
+
+          let alt = null;
+          if (row[78] != null && row[78] !== 0xFFFFFFFF) alt = (row[78] / 5) - 500;
+          else if (row[2] != null && row[2] !== 0xFFFF) alt = (row[2] / 5) - 500;
+
+          let speed = null;
+          if (row[73] != null && row[73] !== 0xFFFFFFFF) speed = row[73] / 1000;
+          else if (row[6] != null && row[6] !== 0xFFFF) speed = row[6] / 1000;
+
+          const hr = (row[3] != null && row[3] !== 0xFF && row[3] > 30 && row[3] < 240) ? row[3] : null;
+          const dist = (row[5] != null && row[5] !== 0xFFFFFFFF) ? row[5] / 100 : null;
+          const cal = (row[33] != null && row[33] !== 0xFFFF) ? row[33] : null;
+
+          const timeMs = ts ? FIT_EPOCH_MS + ts * 1000 : Date.now();
+          if (rawPoints.length === 0 && ts) startDate = new Date(timeMs);
+
+          return { lat, lon, alt, speed, hr, dist, cal, timeMs };
+        }
+
         while (offset < endOffset) {
           const header = dv.getUint8(offset++);
 
-          // Compressed timestamp header
           if ((header & 0x80) !== 0) {
             const localNum = (header >> 5) & 0x03;
             const timeOffset = header & 0x1F;
@@ -1225,7 +1332,7 @@
 
           if (isDef) {
             offset++; // reserved
-            const arch = dv.getUint8(offset++); // 0 = little endian, 1 = big endian
+            const arch = dv.getUint8(offset++);
             const le = arch === 0;
             const globalMsgNum = dv.getUint16(offset, le);
             offset += 2;
@@ -1241,9 +1348,9 @@
             if (hasDev) {
               const numDev = dv.getUint8(offset++);
               for (let i = 0; i < numDev; i++) {
-                offset++; // field_num
-                devBytes += dv.getUint8(offset++); // size
-                offset++; // dev_data_index
+                offset++;
+                devBytes += dv.getUint8(offset++);
+                offset++;
               }
             }
             localDefs[localNum] = { globalMsgNum, le, fields, devBytes };
@@ -1253,56 +1360,6 @@
             const rec = readDataRecord(def, null);
             if (rec) rawPoints.push(rec);
           }
-        }
-
-        function readDataRecord(def, forcedTs) {
-          const row = {};
-          for (let i = 0; i < def.fields.length; i++) {
-            const f = def.fields[i];
-            if (offset + f.size > endOffset) return null;
-            const val = readFieldVal(dv, offset, f.size, f.base, def.le);
-            offset += f.size;
-            row[f.num] = val;
-          }
-          offset += def.devBytes;
-
-          if (def.globalMsgNum === 18) { // session
-            if (row[11] && row[11] !== 0xFFFF) totalCaloriesSession = row[11];
-            if (row[5] === 1) sportName = 'RUN';
-            else if (row[5] === 2) sportName = 'BIKE';
-            else if (row[5] === 11) sportName = 'WALK';
-            return null;
-          }
-
-          if (def.globalMsgNum !== 20) return null; // record message only
-
-          const ts = forcedTs !== null ? forcedTs : (row[253] && row[253] !== 0xFFFFFFFF ? row[253] : lastTimestamp);
-          if (ts) lastTimestamp = ts;
-
-          const latRaw = row[0];
-          const lonRaw = row[1];
-          if (latRaw == null || lonRaw == null || latRaw === 0x7FFFFFFF || lonRaw === 0x7FFFFFFF) return null;
-
-          const lat = latRaw * SEMI_TO_DEG;
-          const lon = lonRaw * SEMI_TO_DEG;
-          if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
-
-          let alt = null;
-          if (row[78] != null && row[78] !== 0xFFFFFFFF) alt = (row[78] / 5) - 500; // enhanced_altitude
-          else if (row[2] != null && row[2] !== 0xFFFF) alt = (row[2] / 5) - 500; // altitude
-
-          let speed = null;
-          if (row[73] != null && row[73] !== 0xFFFFFFFF) speed = row[73] / 1000; // enhanced_speed m/s
-          else if (row[6] != null && row[6] !== 0xFFFF) speed = row[6] / 1000; // speed m/s
-
-          const hr = (row[3] != null && row[3] !== 0xFF && row[3] > 30 && row[3] < 240) ? row[3] : null;
-          const dist = (row[5] != null && row[5] !== 0xFFFFFFFF) ? row[5] / 100 : null; // meters
-          const cal = (row[33] != null && row[33] !== 0xFFFF) ? row[33] : null;
-
-          const timeMs = ts ? FIT_EPOCH_MS + ts * 1000 : Date.now();
-          if (rawPoints.length === 0 && ts) startDate = new Date(timeMs);
-
-          return { lat, lon, alt, speed, hr, dist, cal, timeMs };
         }
 
         if (rawPoints.length < 2) throw new Error('Tidak ditemukan titik GPS valid di dalam file .FIT.');
@@ -1373,7 +1430,6 @@
       }
 
       function normalizeActivity(rawPoints, sport, startDate, sessionCalories, sourceType) {
-        // Downsample very dense tracks (> 3000 pts) lightly for speed while keeping full accuracy
         const step = rawPoints.length > 3600 ? Math.ceil(rawPoints.length / 3000) : 1;
         const pts = [];
         const t0 = rawPoints[0].timeMs;
@@ -1384,27 +1440,24 @@
         for (let i = 0; i < rawPoints.length; i += step) {
           const p = rawPoints[i];
           const prev = pts.length > 0 ? pts[pts.length - 1] : null;
-          if (prev) {
-            const seg = haversineMeters(prev.lat, prev.lon, p.lat, p.lon);
-            cumDist += seg;
-          }
+          if (prev) cumDist += haversineMeters(prev.lat, prev.lon, p.lat, p.lon);
           const dist = (p.dist != null && p.dist >= cumDist * 0.8) ? p.dist : cumDist;
           const t = Math.max(prev ? prev.t + 0.1 : 0, (p.timeMs - t0) / 1000);
           const alt = p.alt != null ? p.alt : lastValidAlt;
           lastValidAlt = alt;
           const hr = p.hr != null ? p.hr : lastValidHr;
           lastValidHr = hr;
-
           pts.push({ lat: p.lat, lon: p.lon, t, dist, alt, hr, speed: p.speed, cal: p.cal });
         }
 
-        // Compute smoothed speed, pace, grade, calories, bounds, and stats
         const totalDist = Math.max(1, pts[pts.length - 1].dist);
         const totalTime = Math.max(1, pts[pts.length - 1].t);
         const estTotalCal = sessionCalories > 0 ? sessionCalories : Math.round((totalDist / 1000) * 65);
 
         let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
-        let minAlt = Infinity, maxAlt = -Infinity, elevGain = 0;
+        let minAlt = Infinity, maxAlt = -Infinity;
+        let elevGain = 0;
+        let refAlt = pts[0].alt; // 1.5m hysteresis threshold to avoid GPS noise inflation
         let hrSum = 0, maxHr = 0;
         const paces = [];
 
@@ -1416,14 +1469,17 @@
           if (p.lon > maxLon) maxLon = p.lon;
           if (p.alt < minAlt) minAlt = p.alt;
           if (p.alt > maxAlt) maxAlt = p.alt;
-          if (i > 0) {
-            const dAlt = p.alt - pts[i - 1].alt;
-            if (dAlt > 0.3) elevGain += dAlt;
+
+          if (p.alt - refAlt >= 1.5) {
+            elevGain += (p.alt - refAlt);
+            refAlt = p.alt;
+          } else if (refAlt - p.alt >= 1.5) {
+            refAlt = p.alt;
           }
+
           hrSum += p.hr;
           if (p.hr > maxHr) maxHr = p.hr;
 
-          // Windowed speed & grade
           const w0 = Math.max(0, i - 4);
           const w1 = Math.min(pts.length - 1, i + 4);
           const dDist = pts[w1].dist - pts[w0].dist;
@@ -1436,7 +1492,7 @@
           const dAltWin = pts[w1].alt - pts[w0].alt;
           p.grade = dDist > 5 ? clamp((dAltWin / dDist) * 100, -35, 35) : 0;
           p.cal = p.cal != null ? p.cal : Math.round((p.dist / totalDist) * estTotalCal);
-          p.gainSoFar = elevGain;
+          p.gainSoFar = Math.round(elevGain);
         }
 
         paces.sort((a, b) => a - b);
@@ -1453,9 +1509,6 @@
           }
         }
 
-        const avgPace = totalTime / (totalDist / 1000);
-        const avgHr = Math.round(hrSum / pts.length);
-
         return {
           points: pts,
           kmMarkers,
@@ -1465,10 +1518,10 @@
           minAlt: isFinite(minAlt) ? minAlt : 0,
           maxAlt: isFinite(maxAlt) ? maxAlt : 20,
           elevGain: Math.round(elevGain),
-          avgPace,
+          avgPace: totalTime / (totalDist / 1000),
           minPace,
           maxPace,
-          avgHr,
+          avgHr: Math.round(hrSum / pts.length),
           maxHr: Math.max(120, maxHr),
           sport: sport || 'RUN',
           startDate: startDate || new Date(),
@@ -1478,44 +1531,43 @@
       }
 
       // =========================================================================
-      // 4. BUILT-IN DEMO ROUTES & AWS TERRARIUM AUTO-DEM ENRICHMENT
+      // 4. TWO BUILT-IN OFFLINE DEMOS & AWS TERRARIUM DEM ENRICHMENT
       // =========================================================================
       function createMountainTrailDemo() {
-        // Gunung Gede Cibodas Trail (Realistic ~10.8km, ~1100m elevation gain)
+        // Gunung Gede / Cibodas Trail (~10.5 km, ~650m elevation gain, ~1h 35m)
         const waypoints = [
           [-6.7425, 107.0048, 1340],
-          [-6.7480, 106.9995, 1455],
-          [-6.7540, 106.9950, 1590],
-          [-6.7605, 106.9912, 1740],
-          [-6.7668, 106.9885, 1910],
-          [-6.7735, 106.9852, 2120],
-          [-6.7798, 106.9818, 2330],
-          [-6.7852, 106.9835, 2450],
-          [-6.7810, 106.9890, 2240],
-          [-6.7730, 106.9935, 1980],
-          [-6.7630, 106.9970, 1720],
-          [-6.7525, 107.0010, 1510],
-          [-6.7440, 107.0042, 1355]
+          [-6.7485, 106.9990, 1435],
+          [-6.7548, 106.9942, 1540],
+          [-6.7615, 106.9905, 1665],
+          [-6.7685, 106.9875, 1810],
+          [-6.7755, 106.9842, 1965],
+          [-6.7812, 106.9862, 1990],
+          [-6.7765, 106.9918, 1845],
+          [-6.7685, 106.9958, 1690],
+          [-6.7585, 106.9995, 1525],
+          [-6.7495, 107.0028, 1410],
+          [-6.7432, 107.0046, 1345]
         ];
         const raw = [];
         const startMs = Date.UTC(2026, 11, 20, 6, 15, 0);
         let tSec = 0;
         for (let s = 0; s < waypoints.length - 1; s++) {
           const a = waypoints[s], b = waypoints[s + 1];
-          const steps = 45;
+          const steps = 42;
           for (let k = 0; k < steps; k++) {
             const f = k / steps;
-            const wave = Math.sin(f * Math.PI * 2 + s) * 0.00055;
+            const wave = Math.sin(f * Math.PI * 2 + s) * 0.00045;
             const lat = a[0] + (b[0] - a[0]) * f + wave;
             const lon = a[1] + (b[1] - a[1]) * f - wave * 0.8;
-            const alt = a[2] + (b[2] - a[2]) * f + Math.sin(f * Math.PI * 3) * 12;
+            const alt = a[2] + (b[2] - a[2]) * f + Math.sin(f * Math.PI * 3) * 8;
             const climbing = b[2] > a[2];
-            const hr = Math.round((climbing ? 162 : 144) + Math.sin(tSec / 40) * 10);
+            const hr = Math.round((climbing ? 164 : 142) + Math.sin(tSec / 45) * 10);
             raw.push({ lat, lon, alt, speed: null, hr, dist: null, cal: null, timeMs: startMs + tSec * 1000 });
-            tSec += climbing ? 14 : 9;
+            tSec += climbing ? 14.5 : 9.5;
           }
         }
-        return normalizeActivity(raw, 'TRAIL', new Date(startMs), 845, 'Demo 3D');
+        return normalizeActivity(raw, 'TRAIL', new Date(startMs), 790, 'Demo 3D');
       }
 
       function createJakartaRecoveryDemo() {
@@ -1523,12 +1575,12 @@
         const waypoints = [
           [-6.2145, 106.8305, 14],
           [-6.2195, 106.8310, 16],
-          [-6.2248, 106.8325, 18],
+          [-6.2248, 106.8325, 19],
           [-6.2295, 106.8342, 15],
-          [-6.2312, 106.8375, 13],
+          [-6.2312, 106.8375, 12],
           [-6.2265, 106.8388, 15],
-          [-6.2225, 106.8365, 19],
-          [-6.2192, 106.8358, 21],
+          [-6.2225, 106.8365, 21],
+          [-6.2192, 106.8358, 23],
           [-6.2155, 106.8345, 17],
           [-6.2145, 106.8305, 14]
         ];
@@ -1542,10 +1594,10 @@
             const f = k / steps;
             const lat = a[0] + (b[0] - a[0]) * f;
             const lon = a[1] + (b[1] - a[1]) * f;
-            const alt = a[2] + (b[2] - a[2]) * f + Math.sin(f * Math.PI * 2) * 1.8;
-            const hr = Math.round(142 + Math.sin(tSec / 35) * 9);
+            const alt = a[2] + (b[2] - a[2]) * f + Math.sin(f * Math.PI * 2) * 1.5;
+            const hr = Math.round(145 + Math.sin(tSec / 35) * 9);
             raw.push({ lat, lon, alt, speed: null, hr, dist: null, cal: null, timeMs: startMs + tSec * 1000 });
-            tSec += 6.2;
+            tSec += 6.1;
           }
         }
         return normalizeActivity(raw, 'RUN', new Date(startMs), 342, 'Demo Flat');
@@ -1553,9 +1605,11 @@
 
       async function enrichElevationFromDEM(act) {
         if (!act || !act.points.length) return;
-        const btn = document.getElementById('btnFetchDEM');
-        btn.disabled = true;
-        btn.textContent = '⏳ Mengambil DEM...';
+        const btn = $('btnFetchDEM');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '⏳ Mengambil DEM...';
+        }
 
         try {
           const z = 12;
@@ -1579,7 +1633,6 @@
             if (!needed.has(info.key)) needed.set(info.key, { tx: info.tx, ty: info.ty });
           }
 
-          // Load Terrarium DEM PNG tiles
           const loadTile = (tx, ty) => new Promise((resolve) => {
             const img = new Image();
             img.crossOrigin = 'anonymous';
@@ -1602,7 +1655,6 @@
 
           if (tileMap.size === 0) throw new Error('Gagal mengunduh tile DEM dari AWS.');
 
-          let minAlt = Infinity, maxAlt = -Infinity, gain = 0;
           for (let i = 0; i < act.points.length; i++) {
             const p = act.points[i];
             const info = latLonToTilePixel(p.lat, p.lon);
@@ -1614,16 +1666,19 @@
             }
           }
 
-          // Light smoothing
+          let minAlt = Infinity, maxAlt = -Infinity, gain = 0;
+          let refAlt = act.points[0].alt;
           for (let i = 0; i < act.points.length; i++) {
             const p = act.points[i];
             if (p.alt < minAlt) minAlt = p.alt;
             if (p.alt > maxAlt) maxAlt = p.alt;
-            if (i > 0) {
-              const d = p.alt - act.points[i - 1].alt;
-              if (d > 0.4) gain += d;
+            if (p.alt - refAlt >= 1.5) {
+              gain += (p.alt - refAlt);
+              refAlt = p.alt;
+            } else if (refAlt - p.alt >= 1.5) {
+              refAlt = p.alt;
             }
-            p.gainSoFar = gain;
+            p.gainSoFar = Math.round(gain);
             const w0 = Math.max(0, i - 4), w1 = Math.min(act.points.length - 1, i + 4);
             const dDist = act.points[w1].dist - act.points[w0].dist;
             p.grade = dDist > 5 ? clamp(((act.points[w1].alt - act.points[w0].alt) / dDist) * 100, -35, 35) : 0;
@@ -1633,20 +1688,23 @@
           act.maxAlt = maxAlt;
           act.elevGain = Math.round(gain);
           state.elevSource = 'AWS DEM 3D';
-          document.getElementById('elevSourceInfo').textContent = `Elevasi: AWS DEM 3D (Gain +${act.elevGain}m)`;
+          const infoEl = $('elevSourceInfo');
+          if (infoEl) infoEl.textContent = `Elevasi: AWS DEM 3D (Gain +${act.elevGain}m)`;
           elevCacheKey = '';
-          requestRender();
+          renderOnce();
           showToast(`Elevasi DEM 3D diperbarui (Gain +${act.elevGain}m)`, 'ok');
         } catch (err) {
           showToast('Gagal mengambil DEM 3D: ' + err.message, 'warn');
         } finally {
-          btn.disabled = false;
-          btn.textContent = '🏔️ Ambil Elevasi DEM 3D';
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '🏔️ Ambil Elevasi DEM 3D';
+          }
         }
       }
 
       // =========================================================================
-      // 5. INTERPOLATION & 2D RINGAN CANVAS MAP RENDERER
+      // 5. ROUTE INTERPOLATION & 2D RINGAN CANVAS MAP RENDERER
       // =========================================================================
       function getPointAtDistance(act, targetDistMeters) {
         const pts = act.points;
@@ -1661,8 +1719,7 @@
           if (pts[mid].dist <= targetDistMeters) lo = mid; else hi = mid;
         }
         const p0 = pts[lo], p1 = pts[hi];
-        const seg = Math.max(0.0001, p1.dist - p0.dist);
-        const f = clamp((targetDistMeters - p0.dist) / seg, 0, 1);
+        const f = clamp((targetDistMeters - p0.dist) / Math.max(0.0001, p1.dist - p0.dist), 0, 1);
         return {
           lat: p0.lat + (p1.lat - p0.lat) * f,
           lon: p0.lon + (p1.lon - p0.lon) * f
@@ -1671,14 +1728,9 @@
 
       function getInterpolatedState(act, t) {
         const pts = act.points;
-        if (t <= 0) return { ...pts[0], index: 0, bearing: computeBearing(pts[0].lat, pts[0].lon, pts[1].lat, pts[1].lon) };
-        if (t >= act.totalTime) {
-          const last = pts[pts.length - 1];
-          const prev = pts[Math.max(0, pts.length - 2)];
-          return { ...last, index: pts.length - 1, bearing: computeBearing(prev.lat, prev.lon, last.lat, last.lon) };
-        }
+        if (t <= 0) return { ...pts[0], index: 0 };
+        if (t >= act.totalTime) return { ...pts[pts.length - 1], index: pts.length - 1 };
 
-        // Binary search
         let lo = 0, hi = pts.length - 1;
         while (lo < hi - 1) {
           const mid = (lo + hi) >> 1;
@@ -1686,15 +1738,11 @@
         }
         const p0 = pts[lo], p1 = pts[hi];
         const f = clamp((t - p0.t) / Math.max(0.001, p1.t - p0.t), 0, 1);
-        const lat = p0.lat + (p1.lat - p0.lat) * f;
-        const lon = p0.lon + (p1.lon - p0.lon) * f;
-        const aheadIdx = Math.min(pts.length - 1, lo + 3);
-        const bearing = computeBearing(lat, lon, pts[aheadIdx].lat, pts[aheadIdx].lon);
 
         return {
           index: lo,
-          lat,
-          lon,
+          lat: p0.lat + (p1.lat - p0.lat) * f,
+          lon: p0.lon + (p1.lon - p0.lon) * f,
           t,
           dist: p0.dist + (p1.dist - p0.dist) * f,
           alt: p0.alt + (p1.alt - p0.alt) * f,
@@ -1704,8 +1752,7 @@
           grade: p0.grade + (p1.grade - p0.grade) * f,
           cal: Math.round(p0.cal + (p1.cal - p0.cal) * f),
           gainSoFar: Math.round(p0.gainSoFar + (p1.gainSoFar - p0.gainSoFar) * f),
-          color: p0.color,
-          bearing
+          color: p0.color
         };
       }
 
@@ -1718,10 +1765,10 @@
       }
 
       function render2DMap(act, cur) {
-        const w = 1080, h = 1920;
+        const W = 1080, H = 1920;
         const cfg = BASEMAPS[state.mapStyle] || BASEMAPS.satellite;
         ctx.fillStyle = cfg.bg;
-        ctx.fillRect(0, 0, w, h);
+        ctx.fillRect(0, 0, W, H);
 
         const b = act.bounds;
         const midLat = (b.minLat + b.maxLat) / 2;
@@ -1731,8 +1778,8 @@
         const zoom = clamp(Math.round(14 - Math.log2(Math.max(latSpan, lonSpan) / 0.022)), 11, 16);
 
         const centerW = latLonToWorld(midLat, midLon, zoom);
-        const cx = w / 2;
-        const cy = state.safeZoneLayout ? h * 0.41 : h * 0.43;
+        const cx = W / 2;
+        const cy = state.safeZoneLayout ? H * 0.41 : H * 0.43;
 
         const minTX = Math.floor((centerW.x - cx) / 256) - 1;
         const maxTX = Math.floor((centerW.x + cx) / 256) + 1;
@@ -1751,7 +1798,7 @@
               img.crossOrigin = 'anonymous';
               img.onload = () => {
                 tileCache.set(key, img);
-                requestRender();
+                renderOnce();
               };
               img.onerror = () => tileCache.set(key, 'err');
               img.src = cfg.urlFn(zoom, tx, ty);
@@ -1769,7 +1816,7 @@
         const pts = act.points;
         const step = pts.length > 1800 ? Math.ceil(pts.length / 900) : 1;
 
-        // Full base route
+        // Remaining faint base route
         ctx.beginPath();
         for (let i = 0; i < pts.length; i += step) {
           const p = project(pts[i].lon, pts[i].lat);
@@ -1802,7 +1849,7 @@
       // =========================================================================
       function loadMapLibreScript() {
         return new Promise((resolve, reject) => {
-          if (typeof maplibregl !== 'undefined') return resolve();
+          if (typeof window.maplibregl !== 'undefined') return resolve();
           const link = document.createElement('link');
           link.rel = 'stylesheet';
           link.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
@@ -1811,7 +1858,7 @@
           const script = document.createElement('script');
           script.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
           script.onload = () => resolve();
-          script.onerror = () => reject(new Error('Gagal memuat MapLibre GL JS dari CDN.'));
+          script.onerror = () => reject(new Error('Gagal memuat MapLibre GL JS.'));
           document.head.appendChild(script);
         });
       }
@@ -1821,11 +1868,7 @@
         return {
           version: 8,
           sources: {
-            basemap: {
-              type: 'raster',
-              tiles: [cfg.tileUrl],
-              tileSize: 256
-            },
+            basemap: { type: 'raster', tiles: [cfg.tileUrl], tileSize: 256 },
             terrainDem: {
               type: 'raster-dem',
               tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
@@ -1865,11 +1908,11 @@
 
         try {
           await loadMapLibreScript();
-          const host = document.getElementById('maplibreHost');
+          const host = $('maplibreHost');
           host.style.width = `${state.canvasWidth}px`;
           host.style.height = `${state.canvasHeight}px`;
 
-          map = new maplibregl.Map({
+          map = new window.maplibregl.Map({
             container: 'maplibreHost',
             style: buildMapLibreStyle(state.mapStyle),
             center: [state.camLon, state.camLat],
@@ -1877,7 +1920,7 @@
             pitch: state.cameraPitch,
             bearing: 0,
             preserveDrawingBuffer: true,
-            antialias: !state.mobileLightMode,
+            antialias: false,
             pixelRatio: 1,
             fadeDuration: 0,
             maxTileCacheSize: state.mobileLightMode ? 20 : 50,
@@ -1896,18 +1939,18 @@
           });
 
           map.on('idle', () => {
-            if (!state.isPlaying && !state.isExporting && state.mapMode === '3d') requestRender();
+            if (!state.isPlaying && !state.isExporting && state.mapMode === '3d') renderOnce();
           });
 
           state.mapLibreLoading = false;
           showToast('3D Terrain siap!', 'ok');
-          requestRender();
+          renderOnce();
           return true;
         } catch (err) {
           state.mapLibreLoading = false;
           state.mapMode = '2d';
           updateMapModeUI();
-          showToast('Gagal memuat 3D Terrain, kembali ke 2D Ringan.', 'warn');
+          showToast('Gagal memuat 3D Terrain, tetap di mode 2D Ringan.', 'warn');
           return false;
         }
       }
@@ -1928,7 +1971,6 @@
         const act = state.activity;
         const cur = getInterpolatedState(act, state.currentTime);
 
-        // Update colored progress GeoJSON only when index advances
         if (Math.abs(cur.index - lastGeoJsonIdx) >= 2 || instant) {
           lastGeoJsonIdx = cur.index;
           const src = map.getSource('route-prog');
@@ -1948,24 +1990,24 @@
           }
         }
 
-        // Look-ahead tangent (250-450m ahead) for silky smooth drone turns
-        let lookIdx = cur.index;
-        const targetLookDist = cur.dist + 320;
-        while (lookIdx < act.points.length - 1 && act.points[lookIdx].dist < targetLookDist) lookIdx++;
-        const lookPt = act.points[lookIdx];
-
+        // Look-ahead tangent (320m ahead) for smooth drone turns
+        const lookPt = getPointAtDistance(act, Math.min(act.totalDist, cur.dist + 320));
         let targetLon = cur.lon;
         let targetLat = cur.lat;
         let targetBearing = computeBearing(cur.lat, cur.lon, lookPt.lat, lookPt.lon);
         let targetZoom = 14.1;
 
-        if (state.cameraMode === 'orbit3d') {
+        if (state.cameraMode === 'orbit3d' || state.cameraMode === 'overview3d') {
           const b = act.bounds;
           targetLon = (b.minLon + b.maxLon) / 2;
           targetLat = (b.minLat + b.maxLat) / 2;
-          state.orbitAngle = (state.orbitAngle + dt * 12) % 360;
-          targetBearing = state.orbitAngle;
-          targetZoom = 13.0;
+          if (state.cameraMode === 'orbit3d') {
+            state.orbitAngle = (state.orbitAngle + dt * 10) % 360;
+            targetBearing = state.orbitAngle;
+          } else {
+            targetBearing = -15;
+          }
+          targetZoom = 12.9;
         }
 
         if (instant) {
@@ -1974,15 +2016,14 @@
           state.camBearing = targetBearing;
           state.camZoom = targetZoom;
         } else {
-          const posAlpha = 1 - Math.exp(-dt * 2.4);
+          const posAlpha = 1 - Math.exp(-dt * 2.2);
           state.camLon += (targetLon - state.camLon) * posAlpha;
           state.camLat += (targetLat - state.camLat) * posAlpha;
           state.camZoom += (targetZoom - state.camZoom) * posAlpha;
 
-          // Max angular velocity limit (28 deg/sec) so drone never jerks
-          const diff = shortestAngleDiff(state.camBearing, targetBearing);
-          const maxStep = 28 * dt;
-          state.camBearing = (state.camBearing + clamp(diff * (1 - Math.exp(-dt * 2.0)), -maxStep, maxStep) + 360) % 360;
+          const diff = shortestAngleDiffDeg(state.camBearing, targetBearing);
+          const maxStep = 22 * dt; // max ~22 deg/sec for silky cinematic turns
+          state.camBearing = (state.camBearing + clamp(diff * (1 - Math.exp(-dt * 1.8)), -maxStep, maxStep) + 360) % 360;
         }
 
         map.jumpTo({
@@ -1994,7 +2035,7 @@
       }
 
       // =========================================================================
-      // 7. VERTICAL 9:16 TELEMETRY HUD RENDERER (ANTI-OVERLAP)
+      // 7. VERTICAL 9:16 HUD RENDERER (ANTI-OVERLAP & ACCURATE ARROW)
       // =========================================================================
       function roundRectPath(c, x, y, w, h, r) {
         c.beginPath();
@@ -2006,19 +2047,18 @@
         c.closePath();
       }
 
-      // Dedicated anti-overlap helper using ctx.measureText()
-      function drawMetricValue(c, x, y, valueText, unitText, valueFont, unitFont, valueColor, unitColor) {
+      function drawMetricValue(c, x, y, valueStr, unitStr, valueFont, unitFont, valueColor, unitColor, gap) {
         c.save();
         c.textAlign = 'left';
         c.textBaseline = 'alphabetic';
         c.font = valueFont;
         c.fillStyle = valueColor;
-        c.fillText(valueText, x, y);
-        const valW = c.measureText(valueText).width;
-        if (unitText) {
+        c.fillText(valueStr, x, y);
+        const w = c.measureText(valueStr).width;
+        if (unitStr) {
           c.font = unitFont;
           c.fillStyle = unitColor;
-          c.fillText(unitText, x + valW + 8, y);
+          c.fillText(unitStr, x + w + (gap || 8), y);
         }
         c.restore();
       }
@@ -2038,7 +2078,6 @@
         const altMax = Math.ceil(act.maxAlt + 5);
         const altSpan = Math.max(10, altMax - altMin);
 
-        // Horizontal grid & Y labels
         c.font = '600 15px -apple-system, BlinkMacSystemFont, sans-serif';
         c.textAlign = 'right';
         c.fillStyle = '#94a3b8';
@@ -2050,7 +2089,6 @@
           c.fillText(`${Math.round(altMax - (altSpan * g) / 2)}m`, ox - 10, gy + 5);
         }
 
-        // Muted full elevation area
         const pts = act.points;
         const step = Math.max(1, Math.floor(pts.length / 160));
         c.beginPath();
@@ -2065,7 +2103,6 @@
         c.fillStyle = 'rgba(148, 163, 184, 0.18)';
         c.fill();
 
-        // X-Axis distance ticks
         c.textAlign = 'center';
         c.fillStyle = '#94a3b8';
         for (let t = 0; t <= 4; t++) {
@@ -2074,9 +2111,10 @@
         }
       }
 
-      function renderCompositeFrame(isExportFrame = false, dt = 0.033) {
+      function renderCompositeFrame(isExportFrame, dt) {
         const act = state.activity;
         if (!act) return;
+        const frameDt = dt || 0.033;
 
         const W = 1080, H = 1920;
         const scale = state.canvasWidth / W;
@@ -2099,11 +2137,52 @@
         } else {
           projectFn = render2DMap(act, cur);
         }
-          // Moving Runner Directional Arrow (Computed strictly in 2D Screen Pixel Space)
+
+        // 2. Map Markers: Start 'S', KM Milestones, Moving Runner Arrow & Floating Callout
+        if (projectFn) {
+          // Start 'S' green circle
+          const sp = projectFn(act.points[0].lon, act.points[0].lat);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 17, 0, Math.PI * 2);
+          ctx.fillStyle = '#10b981';
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('S', sp.x, sp.y + 1);
+          ctx.restore();
+
+          // KM milestone circles
+          for (let i = 0; i < act.kmMarkers.length; i++) {
+            const km = act.kmMarkers[i];
+            if (km.t > cur.t) continue;
+            const kp = projectFn(km.lon, km.lat);
+            if (kp.x < 10 || kp.x > W - 10 || kp.y < 10 || kp.y > H - 10) continue;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(kp.x, kp.y, 15, 0, Math.PI * 2);
+            ctx.fillStyle = '#f97316';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 15px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(km.km), kp.x, kp.y + 1);
+            ctx.restore();
+          }
+
+          // Runner Directional Arrow (Computed strictly in 2D Screen Pixel Space)
           const rp = projectFn(cur.lon, cur.lat);
           let dx = 0, dy = 0, foundDir = false;
 
-          // Distance-based forward look-ahead (anti GPS-jitter & hairpin-safe)
           if (cur.dist < act.totalDist - 5) {
             const lookSteps = [20, 35, 55, 80];
             for (let s = 0; s < lookSteps.length; s++) {
@@ -2111,14 +2190,13 @@
               const aheadPx = projectFn(aheadGeo.lon, aheadGeo.lat);
               const vx = aheadPx.x - rp.x;
               const vy = aheadPx.y - rp.y;
-              if (Math.hypot(vx, vy) >= 6) {
+              if (Math.hypot(vx, vy) >= 4) {
                 dx = vx; dy = vy; foundDir = true;
                 break;
               }
             }
           }
 
-          // Near end of track or tiny forward pixel displacement: look backward & point forward
           if (!foundDir) {
             const backSteps = [25, 45, 70];
             for (let s = 0; s < backSteps.length; s++) {
@@ -2139,51 +2217,49 @@
               state.runnerArrowAngle = targetAngle;
               state.snapArrow = false;
             } else {
-              // Shortest-arc smooth rotation
-              const diff = ((targetAngle - state.runnerArrowAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-              state.runnerArrowAngle += diff * (1 - Math.exp(-12 * Math.max(0.008, dt)));
+              const diff = (((targetAngle - state.runnerArrowAngle + Math.PI) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+              state.runnerArrowAngle += diff * (1 - Math.exp(-12 * Math.max(0.008, frameDt)));
             }
           }
 
           ctx.save();
           ctx.translate(rp.x, rp.y);
           ctx.beginPath();
-          ctx.arc(0, 0, 26, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(249, 115, 22, 0.28)';
+          ctx.arc(0, 0, 28, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.30)';
           ctx.fill();
           ctx.beginPath();
-          ctx.arc(0, 0, 17, 0, Math.PI * 2);
+          ctx.arc(0, 0, 20, 0, Math.PI * 2);
           ctx.fillStyle = '#f97316';
           ctx.fill();
           ctx.lineWidth = 3.5;
           ctx.strokeStyle = '#ffffff';
           ctx.stroke();
 
-          // Exact arrow geometry pointing strictly along +X axis to match Math.atan2(dy, dx)
+          // Arrow pointing strictly along +X (angle = 0 points right)
           ctx.rotate(state.runnerArrowAngle);
-          const ar = 17;
           ctx.beginPath();
-          ctx.moveTo(ar * 0.62, 0);
-          ctx.lineTo(-ar * 0.42, -ar * 0.46);
-          ctx.lineTo(-ar * 0.18, 0);
-          ctx.lineTo(-ar * 0.42, ar * 0.46);
+          ctx.moveTo(14, 0);
+          ctx.lineTo(-9, -9);
+          ctx.lineTo(-4.5, 0);
+          ctx.lineTo(-9, 9);
           ctx.closePath();
           ctx.fillStyle = '#ffffff';
           ctx.fill();
           ctx.restore();
 
-          // Floating Callout Bubble above runner
+          // Floating Callout Pill above runner
           const bubbleText = `${formatPace(cur.pace)} /km  •  ♥ ${cur.hr} bpm`;
           ctx.font = '800 22px -apple-system, BlinkMacSystemFont, sans-serif';
           const bw = ctx.measureText(bubbleText).width + 36;
           const bh = 44;
           const bx = clamp(rp.x - bw / 2, 24, W - bw - 24);
-          const by = clamp(rp.y - 74, 260, H - 720);
+          const by = clamp(rp.y - 76, 260, H - 720);
           roundRectPath(ctx, bx, by, bw, bh, 22);
-          ctx.fillStyle = 'rgba(11, 15, 25, 0.9)';
+          ctx.fillStyle = 'rgba(11, 17, 32, 0.92)';
           ctx.fill();
           ctx.lineWidth = 2;
-          ctx.strokeStyle = 'rgba(249, 115, 22, 0.75)';
+          ctx.strokeStyle = 'rgba(249, 115, 22, 0.78)';
           ctx.stroke();
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
@@ -2200,13 +2276,12 @@
         // 3. TOP HEADER CARD
         const hdrH = 122;
         roundRectPath(ctx, padX, topY, cardW, hdrH, 26);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.89)';
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
         ctx.stroke();
 
-        // Orange icon box
         roundRectPath(ctx, padX + 20, topY + 23, 76, 76, 18);
         ctx.fillStyle = '#f97316';
         ctx.fill();
@@ -2216,20 +2291,17 @@
         ctx.textBaseline = 'middle';
         ctx.fillText('🏃', padX + 58, topY + 62);
 
-        // Activity Title & Sport Pill
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.font = '800 30px -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.fillStyle = '#ffffff';
-        const titleStr = (state.title || 'Aktivitas Lari').slice(0, 26);
-        ctx.fillText(titleStr, padX + 114, topY + 56);
+        ctx.fillText((state.title || 'Aktivitas Lari').slice(0, 26), padX + 114, topY + 56);
 
         const dateStr = act.startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
         ctx.font = '600 19px -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.fillStyle = '#94a3b8';
         ctx.fillText(`${dateStr}  •  ${act.sport}  •  ${Math.round(state.speedMultiplier)}X SPEED`, padX + 114, topY + 90);
 
-        // Elapsed Timer on right
         ctx.textAlign = 'right';
         ctx.font = '800 40px -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.fillStyle = '#ffffff';
@@ -2239,16 +2311,17 @@
         ctx.fillStyle = '#94a3b8';
         ctx.fillText(`dari ${formatClock(act.totalTime)}`, padX + cardW - 24, topY + 90);
 
-        // 4. PACE LEGEND BAR & CURRENT KM PILL
+        // 4. PACE LEGEND BAR & KM PILL
         const barY = topY + hdrH + 16;
         roundRectPath(ctx, padX, barY, 340, 40, 20);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
         ctx.fill();
         ctx.font = '800 15px sans-serif';
         ctx.fillStyle = '#cbd5e1';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText('FAST', padX + 18, barY + 21);
+
         const gradPace = ctx.createLinearGradient(padX + 74, 0, padX + 258, 0);
         gradPace.addColorStop(0, '#10b981');
         gradPace.addColorStop(0.35, '#eab308');
@@ -2260,12 +2333,11 @@
         ctx.fillStyle = '#cbd5e1';
         ctx.fillText('SLOW', padX + 270, barY + 21);
 
-        // KM Pill
         const kmText = `KM ${Math.floor(cur.dist / 1000) + 1}  •  ${(cur.dist / 1000).toFixed(2)} km`;
         ctx.font = '800 18px sans-serif';
         const kmW = ctx.measureText(kmText).width + 36;
         roundRectPath(ctx, padX + cardW - kmW, barY, kmW, 40, 20);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
@@ -2275,13 +2347,12 @@
         const hudH = 498;
         const hudY = H - bottomSafe - hudH;
         roundRectPath(ctx, padX, hudY, cardW, hudH, 30);
-        ctx.fillStyle = 'rgba(13, 19, 33, 0.90)';
+        ctx.fillStyle = 'rgba(13, 19, 33, 0.91)';
         ctx.fill();
         ctx.lineWidth = 2;
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
         ctx.stroke();
 
-        // Top orange accent line
         roundRectPath(ctx, padX + 28, hudY, cardW - 56, 5, 3);
         ctx.fillStyle = '#f97316';
         ctx.fill();
@@ -2308,14 +2379,13 @@
           (cur.dist / 1000).toFixed(2), 'km',
           '800 52px -apple-system, BlinkMacSystemFont, sans-serif',
           '700 24px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#f97316', '#cbd5e1'
+          '#f97316', '#cbd5e1', 8
         );
         ctx.textAlign = 'left';
         ctx.font = '600 18px sans-serif';
         ctx.fillStyle = '#64748b';
         ctx.fillText(`dari ${(act.totalDist / 1000).toFixed(2)} km total`, innerX, r1Y + 86);
 
-        // Current Pace
         ctx.font = '700 17px sans-serif';
         ctx.fillStyle = '#94a3b8';
         ctx.fillText('CURRENT PACE', col2X, r1Y);
@@ -2325,13 +2395,12 @@
           formatPace(cur.pace), '/km',
           '800 52px -apple-system, BlinkMacSystemFont, sans-serif',
           '700 24px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#ffffff', '#cbd5e1'
+          '#ffffff', '#cbd5e1', 8
         );
         ctx.font = '600 18px sans-serif';
         ctx.fillStyle = '#38bdf8';
         ctx.fillText(`${(cur.speed * 3.6).toFixed(1)} km/h  •  Avg ${formatPace(act.avgPace)}/km`, col2X, r1Y + 86);
 
-        // Divider
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -2346,7 +2415,6 @@
         const cElX = innerX + c3W;
         const cCalX = innerX + c3W * 2;
 
-        // Heart Rate
         const zone = getHRZone(cur.hr, act.maxHr);
         ctx.font = '700 16px sans-serif';
         ctx.fillStyle = '#94a3b8';
@@ -2355,7 +2423,7 @@
         roundRectPath(ctx, cHrX + 122, r2Y - 17, 42, 22, 6);
         ctx.fillStyle = zone.color;
         ctx.fill();
-        ctx.fillStyle = '#0b0f19';
+        ctx.fillStyle = '#0b1120';
         ctx.font = '800 14px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(zone.label, cHrX + 143, r2Y - 1);
@@ -2365,14 +2433,13 @@
           `♥ ${cur.hr}`, 'bpm',
           '800 38px -apple-system, BlinkMacSystemFont, sans-serif',
           '700 19px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#fb7185', '#cbd5e1'
+          '#fb7185', '#cbd5e1', 7
         );
         ctx.textAlign = 'left';
         ctx.font = '600 16px sans-serif';
         ctx.fillStyle = '#64748b';
         ctx.fillText(`Avg ${act.avgHr} • Max ${act.maxHr}`, cHrX, r2Y + 74);
 
-        // Elevation
         ctx.font = '700 16px sans-serif';
         ctx.fillStyle = '#94a3b8';
         ctx.fillText('ELEVATION', cElX, r2Y);
@@ -2384,13 +2451,12 @@
           `${Math.round(cur.alt)}`, 'm',
           '800 38px -apple-system, BlinkMacSystemFont, sans-serif',
           '700 19px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#ffffff', '#cbd5e1'
+          '#ffffff', '#cbd5e1', 7
         );
         ctx.font = '600 16px sans-serif';
         ctx.fillStyle = '#10b981';
         ctx.fillText(`Gain +${cur.gainSoFar} m`, cElX, r2Y + 74);
 
-        // Calories
         ctx.font = '700 16px sans-serif';
         ctx.fillStyle = '#94a3b8';
         ctx.fillText('CALORIES', cCalX, r2Y);
@@ -2400,13 +2466,13 @@
           `${cur.cal}`, 'kcal',
           '800 38px -apple-system, BlinkMacSystemFont, sans-serif',
           '700 19px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#fbbf24', '#cbd5e1'
+          '#fbbf24', '#cbd5e1', 7
         );
         ctx.font = '600 16px sans-serif';
         ctx.fillStyle = '#64748b';
         ctx.fillText(`Total ${act.totalCal} kcal`, cCalX, r2Y + 74);
 
-        // Row 3: LIVE ELEVATION PROFILE (Offscreen cached background + live progress)
+        // Row 3: LIVE ELEVATION PROFILE (Offscreen cached background)
         const r3Y = hudY + 286;
         ctx.font = '800 16px sans-serif';
         ctx.fillStyle = '#f97316';
@@ -2425,7 +2491,6 @@
         ensureElevationChartCache(act, chW, chH);
         ctx.drawImage(elevCacheCanvas, padX, chY - 8);
 
-        // Dynamic orange traversed elevation fill
         const altMin = Math.floor(act.minAlt - 5);
         const altMax = Math.ceil(act.maxAlt + 5);
         const altSpan = Math.max(10, altMax - altMin);
@@ -2450,7 +2515,6 @@
         ctx.fillStyle = elevGrad;
         ctx.fill();
 
-        // Orange top stroke
         ctx.beginPath();
         for (let i = 0; i <= cur.index; i += step) {
           const px = chX + (pts[i].dist / Math.max(1, act.totalDist)) * chW;
@@ -2462,7 +2526,6 @@
         ctx.lineWidth = 3.5;
         ctx.stroke();
 
-        // Playhead line & dot
         ctx.strokeStyle = 'rgba(255,255,255,0.65)';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -2478,7 +2541,6 @@
         ctx.strokeStyle = '#f97316';
         ctx.stroke();
 
-        // Current elevation pill
         const elevPillTxt = `${Math.round(cur.alt)} m`;
         ctx.font = '800 15px sans-serif';
         const epW = ctx.measureText(elevPillTxt).width + 20;
@@ -2495,12 +2557,12 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(elevPillTxt, epX + epW / 2, epY + 13);
 
-        // 6. IG / TIKTOK SAFE ZONE GUIDE (PREVIEW ONLY, NEVER EXPORTED)
+        // 6. IG / TIKTOK SAFE ZONE GUIDE (PREVIEW ONLY)
         if (!isExportFrame && state.showSafeZoneGuide) {
           ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
-          ctx.fillRect(0, 0, W, 125); // Top status/reels header
-          ctx.fillRect(0, H - 225, W, 225); // Bottom caption
-          ctx.fillRect(W - 140, H - 720, 140, 495); // Right action icons
+          ctx.fillRect(0, 0, W, 125);
+          ctx.fillRect(0, H - 225, W, 225);
+          ctx.fillRect(W - 140, H - 720, 140, 495);
           ctx.strokeStyle = 'rgba(244, 63, 94, 0.8)';
           ctx.setLineDash([12, 8]);
           ctx.lineWidth = 3;
@@ -2513,7 +2575,8 @@
       // 8. PLAYBACK, IDLE SLEEP (0% GPU) & RESOLUTION ENGINE
       // =========================================================================
       function updateEngineStatusPill() {
-        const pill = document.getElementById('engineStatusPill');
+        const pill = $('engineStatusPill');
+        if (!pill) return;
         if (state.isExporting) {
           pill.className = 'pill pill-export';
           pill.innerHTML = `<span class="dot"></span> Ekspor ${state.exportResolution}`;
@@ -2532,60 +2595,69 @@
         state.canvasHeight = h;
         exportCanvas.width = w;
         exportCanvas.height = h;
-        const host = document.getElementById('maplibreHost');
-        host.style.width = `${w}px`;
-        host.style.height = `${h}px`;
+        const host = $('maplibreHost');
+        if (host) {
+          host.style.width = `${w}px`;
+          host.style.height = `${h}px`;
+        }
         if (map && state.mapReady) map.resize();
       }
 
       function applyPreviewResolution() {
+        const desc = $('lightModeDesc');
         if (state.mobileLightMode) {
           setRenderDimensions(540, 960);
-          document.getElementById('lightModeDesc').textContent = 'Preview 540p · 30fps · Idle 0% GPU saat Pause';
+          if (desc) desc.textContent = 'Preview 540p · 30fps · Idle 0% GPU saat Pause';
         } else {
           setRenderDimensions(720, 1280);
-          document.getElementById('lightModeDesc').textContent = 'Mode Penuh: Preview 720p · 30fps · Idle 0% GPU saat Pause';
+          if (desc) desc.textContent = 'Mode Penuh: Preview 720p · 30fps · Idle 0% GPU saat Pause';
         }
         updateEngineStatusPill();
       }
 
-      function requestRender() {
+      function renderOnce() {
         if (state.isPlaying || state.isExporting || renderPending) return;
         renderPending = true;
         requestAnimationFrame(() => {
           renderPending = false;
           if (!state.isPlaying && !state.isExporting && state.activity) {
-            renderCompositeFrame(false);
+            renderCompositeFrame(false, 0.033);
           }
         });
       }
 
       function updatePlaybackUI() {
         if (!state.activity) return;
-        uiCurrentTime.textContent = formatClock(state.currentTime);
-        uiTotalTime.textContent = formatClock(state.activity.totalTime);
-        timelineSlider.value = Math.round((state.currentTime / Math.max(1, state.activity.totalTime)) * 1000);
+        if (uiCurrentTime) uiCurrentTime.textContent = formatClock(state.currentTime);
+        if (uiTotalTime) uiTotalTime.textContent = formatClock(state.activity.totalTime);
+        if (timelineSlider) {
+          timelineSlider.value = Math.round((state.currentTime / Math.max(1, state.activity.totalTime)) * 1000);
+        }
       }
 
       function setPlaying(playing) {
         state.isPlaying = playing;
-        document.getElementById('btnPlayPause').textContent = playing ? '⏸ Pause' : '▶ Play';
+        if (!playing && state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        const btn = $('btnPlayPause');
+        if (btn) btn.textContent = playing ? '⏸ Pause' : '▶ Play';
         updateEngineStatusPill();
         if (playing) {
           if (state.activity && state.currentTime >= state.activity.totalTime) state.currentTime = 0;
           state.lastFrameTs = performance.now();
           state.lastRenderTs = 0;
-          requestAnimationFrame(animationLoop);
+          state.rafId = requestAnimationFrame(animationLoop);
         }
       }
 
       function animationLoop(now) {
         if (!state.isPlaying || !state.activity || state.isExporting) return;
 
-        // Cap playback at ~30 FPS to keep mobile devices cool
         const minInterval = state.mobileLightMode ? 35 : 33;
         if (now - state.lastRenderTs < minInterval) {
-          requestAnimationFrame(animationLoop);
+          state.rafId = requestAnimationFrame(animationLoop);
           return;
         }
         state.lastRenderTs = now;
@@ -2606,19 +2678,20 @@
         update3DCamera(dt, false);
         renderCompositeFrame(false, dt);
         updatePlaybackUI();
-        requestAnimationFrame(animationLoop);
+        state.rafId = requestAnimationFrame(animationLoop);
       }
 
       // =========================================================================
-      // 9. HD VIDEO EXPORTER (WEBCODECS MP4 H.264 + MEDIARECORDER FALLBACK)
+      // 9. HD VIDEO EXPORTER (WEBCODECS MP4 + MEDIARECORDER FALLBACK)
       // =========================================================================
       async function detectEncoder() {
-        const badge = document.getElementById('encoderBadge');
-        if (typeof VideoEncoder !== 'undefined') {
-          const profiles = ['avc1.640028', 'avc1.42001f'];
+        const badge = $('encoderBadge');
+        if (!badge) return;
+        if (typeof window.VideoEncoder !== 'undefined') {
+          const profiles = ['avc1.4d002a', 'avc1.42001f'];
           for (const codec of profiles) {
             try {
-              const res = await VideoEncoder.isConfigSupported({ codec, width: 720, height: 1280, bitrate: 5_000_000, framerate: 30 });
+              const res = await window.VideoEncoder.isConfigSupported({ codec, width: 720, height: 1280, bitrate: 5_000_000, framerate: 30 });
               if (res && res.supported) {
                 state.webcodecsH264Profile = codec;
                 badge.innerHTML = `<span class="dot" style="color:#10b981"></span> MP4 H.264 Siap`;
@@ -2649,17 +2722,17 @@
         setPlaying(false);
         updateEngineStatusPill();
 
-        const btn = document.getElementById('btnExportMP4');
-        const progBox = document.getElementById('exportProgressBox');
-        const recPill = document.getElementById('recordingPill');
-        const statusTxt = document.getElementById('exportStatusText');
-        const pctTxt = document.getElementById('exportPercentText');
-        const progBar = document.getElementById('exportProgressBar');
-        const metaTxt = document.getElementById('exportMetaText');
+        const btn = $('btnExportMP4');
+        const progBox = $('exportProgressBox');
+        const recPill = $('recordingPill');
+        const statusTxt = $('exportStatusText');
+        const pctTxt = $('exportPercentText');
+        const progBar = $('exportProgressBar');
+        const metaTxt = $('exportMetaText');
 
-        btn.disabled = true;
-        progBox.classList.add('show');
-        recPill.classList.add('show');
+        if (btn) btn.disabled = true;
+        if (progBox) progBox.classList.add('show');
+        if (recPill) recPill.classList.add('show');
 
         const is720 = state.exportResolution === '720p';
         const expW = is720 ? 720 : 1080;
@@ -2677,11 +2750,11 @@
         update3DCamera(1 / fps, true);
         renderCompositeFrame(true, 1 / fps);
 
-        // PRIMARY: WebCodecs H.264 + mp4-muxer
+        // Path A: WebCodecs H.264 + lazy-imported mp4-muxer
         if (state.webcodecsH264Profile) {
           try {
-            statusTxt.textContent = 'Memuat MP4 Muxer...';
-            const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs');
+            if (statusTxt) statusTxt.textContent = 'Memuat MP4 Muxer...';
+            const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs');
             const target = new ArrayBufferTarget();
             const muxer = new Muxer({
               target,
@@ -2689,7 +2762,7 @@
               fastStart: 'in-memory'
             });
 
-            const encoder = new VideoEncoder({
+            const encoder = new window.VideoEncoder({
               output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
               error: (e) => console.error('Encoder error:', e)
             });
@@ -2704,7 +2777,7 @@
             });
 
             const frameDurUs = Math.round(1_000_000 / fps);
-            statusTxt.textContent = `Merender MP4 ${state.exportResolution}...`;
+            if (statusTxt) statusTxt.textContent = `Merender MP4 ${state.exportResolution}...`;
 
             for (let f = 0; f < totalFrames; f++) {
               if (state.cancelExportFlag) break;
@@ -2712,25 +2785,24 @@
               update3DCamera(1 / fps, false);
               renderCompositeFrame(true, 1 / fps);
 
-              const vf = new VideoFrame(exportCanvas, { timestamp: f * frameDurUs, duration: frameDurUs });
+              const vf = new window.VideoFrame(exportCanvas, { timestamp: f * frameDurUs, duration: frameDurUs });
               encoder.encode(vf, { keyFrame: f % (fps * 2) === 0 });
               vf.close();
 
-              if (f % 4 === 0) {
+              if (f % 4 === 0 || f === totalFrames - 1) {
                 const pct = Math.round(((f + 1) / totalFrames) * 100);
-                pctTxt.textContent = `${pct}%`;
-                progBar.style.width = `${pct}%`;
-                metaTxt.textContent = `Frame ${f + 1} / ${totalFrames}`;
+                if (pctTxt) pctTxt.textContent = `${pct}%`;
+                if (progBar) progBar.style.width = `${pct}%`;
+                if (metaTxt) metaTxt.textContent = `Frame ${f + 1} / ${totalFrames}`;
                 await new Promise(r => setTimeout(r, 0));
               }
             }
 
             if (!state.cancelExportFlag) {
-              statusTxt.textContent = 'Menyimpan file MP4...';
+              if (statusTxt) statusTxt.textContent = 'Menyimpan file MP4...';
               await encoder.flush();
               muxer.finalize();
-              const blob = new Blob([target.buffer], { type: 'video/mp4' });
-              triggerDownload(blob, 'mp4');
+              triggerDownload(new Blob([target.buffer], { type: 'video/mp4' }), 'mp4');
               showToast('Video MP4 HD berhasil diunduh!', 'ok');
             } else {
               showToast('Ekspor video dibatalkan.', 'warn');
@@ -2742,19 +2814,20 @@
           }
         }
 
-        // FALLBACK: MediaRecorder
+        // Path B: MediaRecorder Fallback
         try {
           const stream = exportCanvas.captureStream(fps);
-          const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4'
-            : MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+          const mime = window.MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4'
+            : window.MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9'
+            : window.MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
           const ext = mime.includes('mp4') ? 'mp4' : 'webm';
           const chunks = [];
-          const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
+          const rec = new window.MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
           rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
           const stopped = new Promise(resolve => { rec.onstop = resolve; });
           rec.start(250);
-          statusTxt.textContent = `Merekam Video (${ext.toUpperCase()})...`;
+          if (statusTxt) statusTxt.textContent = `Merekam Video (${ext.toUpperCase()})...`;
 
           for (let f = 0; f < totalFrames; f++) {
             if (state.cancelExportFlag) break;
@@ -2762,9 +2835,9 @@
             update3DCamera(1 / fps, false);
             renderCompositeFrame(true, 1 / fps);
             const pct = Math.round(((f + 1) / totalFrames) * 100);
-            pctTxt.textContent = `${pct}%`;
-            progBar.style.width = `${pct}%`;
-            metaTxt.textContent = `Frame ${f + 1} / ${totalFrames}`;
+            if (pctTxt) pctTxt.textContent = `${pct}%`;
+            if (progBar) progBar.style.width = `${pct}%`;
+            if (metaTxt) metaTxt.textContent = `Frame ${f + 1} / ${totalFrames}`;
             await new Promise(r => setTimeout(r, 1000 / fps));
           }
 
@@ -2773,6 +2846,8 @@
           if (!state.cancelExportFlag) {
             triggerDownload(new Blob(chunks, { type: mime }), ext);
             showToast(`Video ${ext.toUpperCase()} berhasil diunduh!`, 'ok');
+          } else {
+            showToast('Ekspor video dibatalkan.', 'warn');
           }
         } catch (err) {
           showToast('Ekspor gagal di browser ini. Coba gunakan Chrome.', 'err');
@@ -2784,16 +2859,19 @@
       function finishExportUI() {
         state.isExporting = false;
         state.cancelExportFlag = false;
-        document.getElementById('btnExportMP4').disabled = false;
-        document.getElementById('exportProgressBox').classList.remove('show');
-        document.getElementById('recordingPill').classList.remove('show');
+        const btn = $('btnExportMP4');
+        const progBox = $('exportProgressBox');
+        const recPill = $('recordingPill');
+        if (btn) btn.disabled = false;
+        if (progBox) progBox.classList.remove('show');
+        if (recPill) recPill.classList.remove('show');
         applyPreviewResolution();
         update3DCamera(0.016, true);
-        requestRender();
+        renderOnce();
       }
 
       // =========================================================================
-      // 10. ACTIVITY LOADER & UI EVENT WIRING
+      // 10. ACTIVITY LOADER & UI HELPERS
       // =========================================================================
       function applyAutoFitDuration(sec) {
         state.targetVideoSec = sec;
@@ -2804,10 +2882,10 @@
           b.classList.toggle('active', parseInt(b.dataset.dur, 10) === sec);
         });
         document.querySelectorAll('#speedBtnGroup .btn-chip').forEach(b => b.classList.remove('active'));
-        requestRender();
+        renderOnce();
       }
 
-      function loadActivity(act, title, autoDemIfFlat = true) {
+      function loadActivity(act, title, autoDemIfFlat) {
         setPlaying(false);
         state.activity = act;
         state.currentTime = 0;
@@ -2816,16 +2894,17 @@
         state.snapArrow = true;
         elevCacheKey = '';
 
-        document.getElementById('inputTitle').value = title;
-        document.getElementById('elevSourceInfo').textContent = `Elevasi: ${act.sourceType} (Gain +${act.elevGain}m)`;
+        const titleInput = $('inputTitle');
+        if (titleInput) titleInput.value = title;
+        const elevInfo = $('elevSourceInfo');
+        if (elevInfo) elevInfo.textContent = `Elevasi: ${act.sourceType} (Gain +${act.elevGain}m)`;
 
         applyAutoFitDuration(state.targetVideoSec);
         sync3DRouteFull();
         update3DCamera(0.016, true);
         updatePlaybackUI();
-        requestRender();
+        renderOnce();
 
-        // Auto-enrich elevation from AWS DEM if uploaded file has flat/missing elevation (<2m range)
         if (autoDemIfFlat && (act.maxAlt - act.minAlt) < 2) {
           showToast('Data elevasi datar/kosong, mengambil DEM 3D otomatis...', 'info');
           enrichElevationFromDEM(act);
@@ -2835,11 +2914,6 @@
       async function handleFile(file) {
         if (!file) return;
         const name = file.name.toLowerCase();
-        let baseTitle = file.name.replace(/\.(fit|gpx|tcx)$/i, '').replace(/[_-]+/g, ' ').trim();
-        // Clean messy ISO timestamp filenames (e.g., "2026 12 23T15 54 33+07 00")
-        if (/^\d{4}\s\d{2}\s\d{2}T\d{2}/i.test(baseTitle)) {
-          baseTitle = 'Aktivitas Lari';
-        }
         try {
           let act;
           if (name.endsWith('.fit')) {
@@ -2849,9 +2923,20 @@
           } else if (name.endsWith('.tcx')) {
             act = parseTCX(await file.text());
           } else {
-            throw new Error('Format tidak didukung. Pilih file .FIT, .GPX, atau .TCX.');
+            // Try sniffing content if Android stripped extension
+            const buf = await file.arrayBuffer();
+            const dv = new DataView(buf);
+            if (buf.byteLength >= 12 && String.fromCharCode(dv.getUint8(8), dv.getUint8(9), dv.getUint8(10), dv.getUint8(11)) === '.FIT') {
+              act = parseFIT(buf);
+            } else {
+              const txt = new TextDecoder().decode(buf);
+              if (txt.includes('<gpx')) act = parseGPX(txt);
+              else if (txt.includes('<TrainingCenterDatabase')) act = parseTCX(txt);
+              else throw new Error('Format tidak dikenali. Pilih file .FIT, .GPX, atau .TCX.');
+            }
           }
-          loadActivity(act, baseTitle, true);
+          const cleanTitle = cleanActivityFilename(file.name, act.startDate, act.sport);
+          loadActivity(act, cleanTitle, true);
           showToast(`Berhasil memuat ${file.name} (${(act.totalDist / 1000).toFixed(2)} km)`, 'ok');
         } catch (err) {
           showToast(err.message || 'Gagal membaca file.', 'err');
@@ -2860,174 +2945,198 @@
 
       function updateMapModeUI() {
         const is3D = state.mapMode === '3d';
-        document.getElementById('btnMode2D').classList.toggle('active', !is3D);
-        document.getElementById('btnMode3D').classList.toggle('active', is3D);
-        document.getElementById('panel3DControls').classList.toggle('hidden', !is3D);
+        const b2 = $('btnMode2D'), b3 = $('btnMode3D'), p3 = $('panel3DControls');
+        if (b2) b2.classList.toggle('active', !is3D);
+        if (b3) b3.classList.toggle('active', is3D);
+        if (p3) p3.classList.toggle('hidden', !is3D);
       }
 
-      // Wire events
-      const dropzone = document.getElementById('dropzone');
-      const fileInput = document.getElementById('fileInput');
-      dropzone.addEventListener('click', () => fileInput.click());
-      dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
-      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
-      dropzone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dragover');
-        if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
-      });
-      fileInput.addEventListener('change', (e) => {
-        if (e.target.files[0]) handleFile(e.target.files[0]);
-        e.target.value = '';
-      });
-
-      document.getElementById('btnDemoMountain').addEventListener('click', () => {
-        loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail', false);
-      });
-      document.getElementById('btnDemoJakarta').addEventListener('click', () => {
-        loadActivity(createJakartaRecoveryDemo(), 'Jakarta - Recovery', false);
-      });
-      document.getElementById('btnFetchDEM').addEventListener('click', () => {
-        if (state.activity) enrichElevationFromDEM(state.activity);
-      });
-
-      document.getElementById('inputTitle').addEventListener('input', (e) => {
-        state.title = e.target.value;
-        requestRender();
-      });
-
-      document.getElementById('btnPlayPause').addEventListener('click', () => setPlaying(!state.isPlaying));
-      document.getElementById('btnReset').addEventListener('click', () => {
-        setPlaying(false);
-        state.currentTime = 0;
-        state.snapArrow = true;
-        update3DCamera(0.016, true);
-        updatePlaybackUI();
-        requestRender();
-      });
-
-      timelineSlider.addEventListener('input', (e) => {
-        if (!state.activity) return;
-        state.currentTime = (parseInt(e.target.value, 10) / 1000) * state.activity.totalTime;
-        state.snapArrow = true;
-        update3DCamera(0.016, true);
-        updatePlaybackUI();
-        requestRender();
-      });
-
-      timelineSlider.addEventListener('input', (e) => {
-        if (!state.activity) return;
-        state.currentTime = (parseInt(e.target.value, 10) / 1000) * state.activity.totalTime;
-        update3DCamera(0.016, true);
-        updatePlaybackUI();
-        requestRender();
-      });
-
-      document.querySelectorAll('#speedBtnGroup .btn-chip').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.speedMultiplier = parseInt(btn.dataset.speed, 10);
-          document.querySelectorAll('#speedBtnGroup .btn-chip').forEach(b => b.classList.toggle('active', b === btn));
-          document.querySelectorAll('#durationBtnGroup .btn-chip').forEach(b => b.classList.remove('active'));
-          requestRender();
+      // =========================================================================
+      // 11. BIND ALL UI EVENTS FIRST (BEFORE INITIAL DEMO LOAD)
+      // =========================================================================
+      function bindAllEvents() {
+        // File upload & Drag-Drop
+        on('fileInput', 'change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (f) handleFile(f);
+          e.target.value = '';
         });
-      });
 
-      document.querySelectorAll('#durationBtnGroup .btn-chip').forEach(btn => {
-        btn.addEventListener('click', () => applyAutoFitDuration(parseInt(btn.dataset.dur, 10)));
-      });
-
-      document.getElementById('toggleLightMode').addEventListener('change', (e) => {
-        state.mobileLightMode = e.target.checked;
-        applyPreviewResolution();
-        update3DCamera(0.016, true);
-        requestRender();
-      });
-
-      document.getElementById('btnMode2D').addEventListener('click', () => {
-        state.mapMode = '2d';
-        state.snapArrow = true;
-        updateMapModeUI();
-        requestRender();
-      });
-
-      document.getElementById('btnMode3D').addEventListener('click', async () => {
-        state.mapMode = '3d';
-        state.snapArrow = true;
-        updateMapModeUI();
-        const ok = await ensureMapLibre3D();
-        if (ok) {
-          update3DCamera(0.016, true);
-          requestRender();
-        }
-      });
-
-      document.getElementById('selectMapStyle').addEventListener('change', (e) => {
-        state.mapStyle = e.target.value;
-        if (map && state.mapReady) {
-          state.mapReady = false;
-          map.setStyle(buildMapLibreStyle(state.mapStyle));
-          map.once('style.load', () => {
-            state.mapReady = true;
-            map.setTerrain({ source: 'terrainDem', exaggeration: state.terrainExaggeration });
-            sync3DRouteFull();
-            lastGeoJsonIdx = -1;
-            update3DCamera(0.016, true);
-            requestRender();
+        const dz = $('dropzone');
+        if (dz) {
+          dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+          dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+          dz.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dz.classList.remove('dragover');
+            if (e.dataTransfer && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
           });
         }
-        requestRender();
-      });
 
-      document.getElementById('selectCameraMode').addEventListener('change', (e) => {
-        state.cameraMode = e.target.value;
-        update3DCamera(0.016, true);
-        requestRender();
-      });
+        // Demo & DEM buttons
+        on('btnDemoMountain', 'click', () => {
+          loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail', false);
+          showToast('Demo Trail 3D (Gunung Gede) dimuat', 'ok');
+        });
+        on('btnDemoJakarta', 'click', () => {
+          loadActivity(createJakartaRecoveryDemo(), 'Jakarta - Recovery', false);
+          showToast('Demo Jakarta (Flat) dimuat', 'ok');
+        });
+        on('btnFetchDEM', 'click', () => {
+          if (state.activity) enrichElevationFromDEM(state.activity);
+        });
 
-      document.getElementById('sliderExaggeration').addEventListener('input', (e) => {
-        state.terrainExaggeration = parseFloat(e.target.value);
-        document.getElementById('lblExaggeration').textContent = `${state.terrainExaggeration.toFixed(1)}x`;
-        if (map && state.mapReady) map.setTerrain({ source: 'terrainDem', exaggeration: state.terrainExaggeration });
-        requestRender();
-      });
+        // Title
+        on('inputTitle', 'input', (e) => {
+          state.title = e.target.value;
+          renderOnce();
+        });
 
-      document.getElementById('sliderPitch').addEventListener('input', (e) => {
-        state.cameraPitch = parseInt(e.target.value, 10);
-        document.getElementById('lblPitch').textContent = `${state.cameraPitch}°`;
-        update3DCamera(0.016, true);
-        requestRender();
-      });
+        // Playback controls
+        on('btnPlayPause', 'click', () => setPlaying(!state.isPlaying));
+        on('btnReset', 'click', () => {
+          setPlaying(false);
+          state.currentTime = 0;
+          state.snapArrow = true;
+          update3DCamera(0.016, true);
+          updatePlaybackUI();
+          renderOnce();
+        });
 
-      document.getElementById('toggleSafeZoneLayout').addEventListener('change', (e) => {
-        state.safeZoneLayout = e.target.checked;
-        requestRender();
-      });
+        on('timelineSlider', 'input', (e) => {
+          if (!state.activity) return;
+          state.currentTime = (parseInt(e.target.value, 10) / 1000) * state.activity.totalTime;
+          state.snapArrow = true;
+          update3DCamera(0.016, true);
+          updatePlaybackUI();
+          renderOnce();
+        });
 
-      document.getElementById('toggleSafeZoneGuide').addEventListener('change', (e) => {
-        state.showSafeZoneGuide = e.target.checked;
-        requestRender();
-      });
+        document.querySelectorAll('#speedBtnGroup .btn-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.speedMultiplier = parseInt(btn.dataset.speed, 10);
+            document.querySelectorAll('#speedBtnGroup .btn-chip').forEach(b => b.classList.toggle('active', b === btn));
+            document.querySelectorAll('#durationBtnGroup .btn-chip').forEach(b => b.classList.remove('active'));
+            renderOnce();
+          });
+        });
 
-      document.getElementById('selectExportRes').addEventListener('change', (e) => {
-        state.exportResolution = e.target.value;
-        document.getElementById('exportResBadge').textContent = state.exportResolution === '720p' ? '720×1280 • 9:16' : '1080×1920 • 9:16';
-      });
+        document.querySelectorAll('#durationBtnGroup .btn-chip').forEach(btn => {
+          btn.addEventListener('click', () => applyAutoFitDuration(parseInt(btn.dataset.dur, 10)));
+        });
 
-      document.getElementById('btnExportMP4').addEventListener('click', startExport);
-      document.getElementById('btnCancelExport').addEventListener('click', () => { state.cancelExportFlag = true; });
+        // Mode Ringan HP
+        on('toggleLightMode', 'change', (e) => {
+          state.mobileLightMode = e.target.checked;
+          applyPreviewResolution();
+          update3DCamera(0.016, true);
+          renderOnce();
+        });
+
+        // 2D / 3D Mode
+        on('btnMode2D', 'click', () => {
+          state.mapMode = '2d';
+          state.snapArrow = true;
+          updateMapModeUI();
+          renderOnce();
+        });
+
+        on('btnMode3D', 'click', async () => {
+          state.mapMode = '3d';
+          state.snapArrow = true;
+          updateMapModeUI();
+          const ok = await ensureMapLibre3D();
+          if (ok) {
+            update3DCamera(0.016, true);
+            renderOnce();
+          }
+        });
+
+        // Map style & 3D controls
+        on('selectMapStyle', 'change', (e) => {
+          state.mapStyle = e.target.value;
+          if (map && state.mapReady) {
+            state.mapReady = false;
+            map.setStyle(buildMapLibreStyle(state.mapStyle));
+            map.once('style.load', () => {
+              state.mapReady = true;
+              map.setTerrain({ source: 'terrainDem', exaggeration: state.terrainExaggeration });
+              sync3DRouteFull();
+              lastGeoJsonIdx = -1;
+              update3DCamera(0.016, true);
+              renderOnce();
+            });
+          }
+          renderOnce();
+        });
+
+        on('selectCameraMode', 'change', (e) => {
+          state.cameraMode = e.target.value;
+          update3DCamera(0.016, true);
+          renderOnce();
+        });
+
+        on('sliderExaggeration', 'input', (e) => {
+          state.terrainExaggeration = parseFloat(e.target.value);
+          const lbl = $('lblExaggeration');
+          if (lbl) lbl.textContent = `${state.terrainExaggeration.toFixed(1)}x`;
+          if (map && state.mapReady) map.setTerrain({ source: 'terrainDem', exaggeration: state.terrainExaggeration });
+          renderOnce();
+        });
+
+        on('sliderPitch', 'input', (e) => {
+          state.cameraPitch = parseInt(e.target.value, 10);
+          const lbl = $('lblPitch');
+          if (lbl) lbl.textContent = `${state.cameraPitch}°`;
+          update3DCamera(0.016, true);
+          renderOnce();
+        });
+
+        // IG / TikTok Layout
+        on('toggleSafeZoneLayout', 'change', (e) => {
+          state.safeZoneLayout = e.target.checked;
+          renderOnce();
+        });
+
+        on('toggleSafeZoneGuide', 'change', (e) => {
+          state.showSafeZoneGuide = e.target.checked;
+          renderOnce();
+        });
+
+        // Export controls
+        on('selectExportRes', 'change', (e) => {
+          state.exportResolution = e.target.value;
+          const badge = $('exportResBadge');
+          if (badge) badge.textContent = state.exportResolution === '720p' ? '720×1280 • 9:16' : '1080×1920 • 9:16';
+        });
+
+        on('btnExportMP4', 'click', startExport);
+        on('btnCancelExport', 'click', () => { state.cancelExportFlag = true; });
+      }
 
       // =========================================================================
-      // 11. BOOTSTRAP
+      // 12. BOOTSTRAP
       // =========================================================================
-      window.addEventListener('load', () => {
-        document.getElementById('toggleLightMode').checked = state.mobileLightMode;
-        document.getElementById('selectExportRes').value = state.exportResolution;
-        document.getElementById('exportResBadge').textContent = state.exportResolution === '720p' ? '720×1280 • 9:16' : '1080×1920 • 9:16';
+      function initApp() {
+        bindAllEvents();
+        const lightToggle = $('toggleLightMode');
+        if (lightToggle) lightToggle.checked = state.mobileLightMode;
+        const resSelect = $('selectExportRes');
+        if (resSelect) resSelect.value = state.exportResolution;
+        const resBadge = $('exportResBadge');
+        if (resBadge) resBadge.textContent = state.exportResolution === '720p' ? '720×1280 • 9:16' : '1080×1920 • 9:16';
+
         updateMapModeUI();
         applyPreviewResolution();
         detectEncoder();
         loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail', false);
-      });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
     })();
   </script>
 </body>
