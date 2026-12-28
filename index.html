@@ -1116,6 +1116,18 @@
       let renderPending = false;
       let lastGeoJsonIdx = -1;
       const tileCache = new Map();
+      const MAX_2D_TILES = 64;
+
+      function touch2DTile(key, val) {
+        if (tileCache.has(key)) tileCache.delete(key);
+        tileCache.set(key, val);
+        while (tileCache.size > MAX_2D_TILES) {
+          const oldestKey = tileCache.keys().next().value;
+          const oldestVal = tileCache.get(oldestKey);
+          if (oldestVal instanceof HTMLImageElement) oldestVal.src = '';
+          tileCache.delete(oldestKey);
+        }
+      }
 
       // Offscreen static elevation chart cache
       const elevCacheCanvas = document.createElement('canvas');
@@ -1793,16 +1805,17 @@
             const key = `${state.mapStyle}_${zoom}_${tx}_${ty}`;
             const cached = tileCache.get(key);
             if (!cached) {
-              tileCache.set(key, 'loading');
+              touch2DTile(key, 'loading');
               const img = new Image();
               img.crossOrigin = 'anonymous';
               img.onload = () => {
-                tileCache.set(key, img);
+                touch2DTile(key, img);
                 renderOnce();
               };
-              img.onerror = () => tileCache.set(key, 'err');
+              img.onerror = () => touch2DTile(key, 'err');
               img.src = cfg.urlFn(zoom, tx, ty);
             } else if (cached instanceof HTMLImageElement) {
+              touch2DTile(key, cached);
               ctx.drawImage(cached, dx, dy, 257, 257);
             }
           }
@@ -1876,8 +1889,7 @@
               encoding: 'terrarium',
               maxzoom: 14
             },
-            'route-full': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-            'route-prog': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }
+            'route-full': { type: 'geojson', lineMetrics: true, data: { type: 'FeatureCollection', features: [] } }
           },
           layers: [
             { id: 'bg', type: 'background', paint: { 'background-color': cfg.bg } },
@@ -1892,12 +1904,44 @@
             {
               id: 'route-prog-line',
               type: 'line',
-              source: 'route-prog',
+              source: 'route-full',
               layout: { 'line-cap': 'round', 'line-join': 'round' },
-              paint: { 'line-color': ['get', 'color'], 'line-width': 7 }
+              paint: { 'line-color': '#f97316', 'line-width': 7 }
             }
           ]
         };
+      }
+
+      function buildPaceLineGradient(act, progress) {
+        const p = clamp(progress, 0.0001, 1);
+        const pts = act.points;
+        const totalDist = Math.max(1, act.totalDist);
+        const expr = ['interpolate', ['linear'], ['line-progress']];
+        const maxStops = 24;
+        let lastStop = -1;
+
+        for (let s = 0; s <= maxStops; s++) {
+          const frac = (s / maxStops) * p;
+          const stop = Number(frac.toFixed(5));
+          if (stop <= lastStop) continue;
+          const targetDist = frac * totalDist;
+          let lo = 0, hi = pts.length - 1;
+          while (lo < hi - 1) {
+            const mid = (lo + hi) >> 1;
+            if (pts[mid].dist <= targetDist) lo = mid; else hi = mid;
+          }
+          expr.push(stop, pts[lo].color || '#f97316');
+          lastStop = stop;
+        }
+
+        if (lastStop < 0.9999 && p < 0.9999) {
+          const cut = Math.min(1, Number((lastStop + 0.0005).toFixed(5)));
+          if (cut > lastStop) {
+            expr.push(cut, 'rgba(0,0,0,0)');
+            if (cut < 1) expr.push(1, 'rgba(0,0,0,0)');
+          }
+        }
+        return expr;
       }
 
       async function ensureMapLibre3D() {
@@ -1923,7 +1967,8 @@
             antialias: false,
             pixelRatio: 1,
             fadeDuration: 0,
-            maxTileCacheSize: state.mobileLightMode ? 20 : 50,
+            trackResize: false,
+            maxTileCacheSize: isMobileDevice ? 10 : 32,
             attributionControl: false
           });
 
@@ -1971,23 +2016,16 @@
         const act = state.activity;
         const cur = getInterpolatedState(act, state.currentTime);
 
-        if (Math.abs(cur.index - lastGeoJsonIdx) >= 2 || instant) {
-          lastGeoJsonIdx = cur.index;
-          const src = map.getSource('route-prog');
-          if (src) {
-            const pts = act.points;
-            const stride = pts.length > 1500 ? Math.ceil(pts.length / 600) : 2;
-            const feats = [];
-            for (let i = 0; i < cur.index; i += stride) {
-              const next = Math.min(cur.index, i + stride);
-              feats.push({
-                type: 'Feature',
-                properties: { color: pts[next].color },
-                geometry: { type: 'LineString', coordinates: [[pts[i].lon, pts[i].lat], [pts[next].lon, pts[next].lat]] }
-              });
+        // ZERO setData() per frame: update progressive pace line purely via GPU line-gradient
+        const progBucket = Math.round((cur.dist / Math.max(1, act.totalDist)) * 400);
+        if (progBucket !== lastGeoJsonIdx || instant) {
+          lastGeoJsonIdx = progBucket;
+          try {
+            if (map.getLayer('route-prog-line')) {
+              const progress = clamp(cur.dist / Math.max(1, act.totalDist), 0.0001, 1);
+              map.setPaintProperty('route-prog-line', 'line-gradient', buildPaceLineGradient(act, progress));
             }
-            src.setData({ type: 'FeatureCollection', features: feats });
-          }
+          } catch (_) {}
         }
 
         // Look-ahead tangent (320m ahead) for smooth drone turns
@@ -2035,721 +2073,198 @@
       }
 
       // =========================================================================
-      // 7. VERTICAL 9:16 HUD RENDERER (ANTI-OVERLAP & ACCURATE ARROW)
+      // 9. HD VIDEO EXPORTER (ANTI-OOM WEBCODECS MP4 + MEDIARECORDER FALLBACK)
       // =========================================================================
-      function roundRectPath(c, x, y, w, h, r) {
-        c.beginPath();
-        c.moveTo(x + r, y);
-        c.arcTo(x + w, y, x + w, y + h, r);
-        c.arcTo(x + w, y + h, x, y + h, r);
-        c.arcTo(x, y + h, x, y, r);
-        c.arcTo(x, y, x + w, y, r);
-        c.closePath();
-      }
-
-      function drawMetricValue(c, x, y, valueStr, unitStr, valueFont, unitFont, valueColor, unitColor, gap) {
-        c.save();
-        c.textAlign = 'left';
-        c.textBaseline = 'alphabetic';
-        c.font = valueFont;
-        c.fillStyle = valueColor;
-        c.fillText(valueStr, x, y);
-        const w = c.measureText(valueStr).width;
-        if (unitStr) {
-          c.font = unitFont;
-          c.fillStyle = unitColor;
-          c.fillText(unitStr, x + w + (gap || 8), y);
-        }
-        c.restore();
-      }
-
-      function ensureElevationChartCache(act, chW, chH) {
-        const key = `${act.points.length}_${Math.round(act.totalDist)}_${Math.round(act.minAlt)}_${Math.round(act.maxAlt)}_${chW}_${chH}`;
-        if (elevCacheKey === key) return;
-        elevCacheKey = key;
-
-        elevCacheCanvas.width = chW + 90;
-        elevCacheCanvas.height = chH + 38;
-        const c = elevCacheCtx;
-        c.clearRect(0, 0, elevCacheCanvas.width, elevCacheCanvas.height);
-
-        const ox = 74, oy = 8;
-        const altMin = Math.floor(act.minAlt - 5);
-        const altMax = Math.ceil(act.maxAlt + 5);
-        const altSpan = Math.max(10, altMax - altMin);
-
-        c.font = '600 15px -apple-system, BlinkMacSystemFont, sans-serif';
-        c.textAlign = 'right';
-        c.fillStyle = '#94a3b8';
-        for (let g = 0; g <= 2; g++) {
-          const gy = oy + (chH * g) / 2;
-          c.strokeStyle = 'rgba(255,255,255,0.08)';
-          c.lineWidth = 1.5;
-          c.beginPath(); c.moveTo(ox, gy); c.lineTo(ox + chW, gy); c.stroke();
-          c.fillText(`${Math.round(altMax - (altSpan * g) / 2)}m`, ox - 10, gy + 5);
-        }
-
-        const pts = act.points;
-        const step = Math.max(1, Math.floor(pts.length / 160));
-        c.beginPath();
-        c.moveTo(ox, oy + chH);
-        for (let i = 0; i < pts.length; i += step) {
-          const px = ox + (pts[i].dist / Math.max(1, act.totalDist)) * chW;
-          const py = oy + chH - ((pts[i].alt - altMin) / altSpan) * chH;
-          c.lineTo(px, py);
-        }
-        c.lineTo(ox + chW, oy + chH);
-        c.closePath();
-        c.fillStyle = 'rgba(148, 163, 184, 0.18)';
-        c.fill();
-
-        c.textAlign = 'center';
-        c.fillStyle = '#94a3b8';
-        for (let t = 0; t <= 4; t++) {
-          const tx = ox + (chW * t) / 4;
-          c.fillText(`${(((act.totalDist / 1000) * t) / 4).toFixed(1)} km`, tx, oy + chH + 22);
-        }
-      }
-
-      function renderCompositeFrame(isExportFrame, dt) {
-        const act = state.activity;
-        if (!act) return;
-        const frameDt = dt || 0.033;
-
-        const W = 1080, H = 1920;
-        const scale = state.canvasWidth / W;
-        ctx.setTransform(scale, 0, 0, scale, 0, 0);
-
-        const cur = getInterpolatedState(act, state.currentTime);
-        let projectFn = null;
-
-        // 1. Base Map Layer
-        if (state.mapMode === '3d' && state.mapReady && map) {
-          try {
-            ctx.drawImage(map.getCanvas(), 0, 0, W, H);
-            projectFn = (lon, lat) => {
-              const p = map.project([lon, lat]);
-              return { x: p.x / scale, y: p.y / scale };
-            };
-          } catch (_) {
-            projectFn = render2DMap(act, cur);
-          }
-        } else {
-          projectFn = render2DMap(act, cur);
-        }
-
-        // 2. Map Markers: Start 'S', KM Milestones, Moving Runner Arrow & Floating Callout
-        if (projectFn) {
-          // Start 'S' green circle
-          const sp = projectFn(act.points[0].lon, act.points[0].lat);
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(sp.x, sp.y, 17, 0, Math.PI * 2);
-          ctx.fillStyle = '#10b981';
-          ctx.fill();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = '800 18px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('S', sp.x, sp.y + 1);
-          ctx.restore();
-
-          // KM milestone circles
-          for (let i = 0; i < act.kmMarkers.length; i++) {
-            const km = act.kmMarkers[i];
-            if (km.t > cur.t) continue;
-            const kp = projectFn(km.lon, km.lat);
-            if (kp.x < 10 || kp.x > W - 10 || kp.y < 10 || kp.y > H - 10) continue;
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(kp.x, kp.y, 15, 0, Math.PI * 2);
-            ctx.fillStyle = '#f97316';
-            ctx.fill();
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = '#ffffff';
-            ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '800 15px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(String(km.km), kp.x, kp.y + 1);
-            ctx.restore();
-          }
-
-          // Runner Directional Arrow (Computed strictly in 2D Screen Pixel Space)
-          const rp = projectFn(cur.lon, cur.lat);
-          const minPx = Math.max(6, W * 0.01); // 10.8px pada kanvas virtual 1080px
-          const pts = act.points;
-          let dx = 0, dy = 0, foundDir = false;
-
-          // 1. Cari titik MAJU mulai dari cur.index + 1
-          let fallbackDx = 0, fallbackDy = 0, fallbackScreenDist = 0;
-          for (let i = cur.index + 1; i < pts.length; i++) {
-            const pt = pts[i];
-            const dMeters = pt.dist - cur.dist;
-            const pAhead = projectFn(pt.lon, pt.lat);
-            const vx = pAhead.x - rp.x;
-            const vy = pAhead.y - rp.y;
-            const sDist = Math.hypot(vx, vy);
-
-            if (sDist >= 2) {
-              fallbackDx = vx;
-              fallbackDy = vy;
-              fallbackScreenDist = sDist;
-            }
-
-            if (sDist >= minPx && dMeters >= 8) {
-              dx = vx;
-              dy = vy;
-              foundDir = true;
-              break;
-            }
-
-            if (dMeters >= 80) {
-              if (fallbackScreenDist >= 2) {
-                dx = fallbackDx;
-                dy = fallbackDy;
-                foundDir = true;
-              }
-              break;
-            }
-          }
-
-          if (!foundDir && fallbackScreenDist >= 2) {
-            dx = fallbackDx;
-            dy = fallbackDy;
-            foundDir = true;
-          }
-
-          // 2. Hanya jika di ujung akhir rute, cari titik BELAKANG (tetap vektor MAJU: pCurr - pBehind)
-          if (!foundDir) {
-            for (let i = cur.index; i >= 0; i--) {
-              const pt = pts[i];
-              const dMeters = cur.dist - pt.dist;
-              const pBehind = projectFn(pt.lon, pt.lat);
-              const vx = rp.x - pBehind.x;
-              const vy = rp.y - pBehind.y;
-              const sDist = Math.hypot(vx, vy);
-              if (sDist >= minPx && dMeters >= 8) {
-                dx = vx;
-                dy = vy;
-                foundDir = true;
-                break;
-              }
-              if (dMeters >= 80 && sDist >= 2) {
-                dx = vx;
-                dy = vy;
-                foundDir = true;
-                break;
-              }
-            }
-          }
-
-          if (foundDir && Math.hypot(dx, dy) >= 2) {
-            const targetAngle = Math.atan2(dy, dx);
-            if (state.snapArrow || (!state.isPlaying && !isExportFrame)) {
-              state.runnerArrowAngle = targetAngle;
-              state.snapArrow = false;
-            } else {
-              let diff = targetAngle - state.runnerArrowAngle;
-              while (diff > Math.PI) diff -= 2 * Math.PI;
-              while (diff < -Math.PI) diff += 2 * Math.PI;
-              const alpha = clamp(1 - Math.exp(-12 * Math.max(0.008, frameDt)), 0.08, 1);
-              state.runnerArrowAngle += diff * alpha;
-            }
-          }
-
-          ctx.save();
-          // Lingkaran oranye menyala
-          ctx.beginPath();
-          ctx.arc(rp.x, rp.y, 28, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(249, 115, 22, 0.32)';
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(rp.x, rp.y, 20, 0, Math.PI * 2);
-          ctx.fillStyle = '#f97316';
-          ctx.fill();
-          ctx.lineWidth = 3.5;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-
-          // Gambar panah langsung dari vektor satuan maju (tanpa ctx.rotate)
-          const ux = Math.cos(state.runnerArrowAngle);
-          const uy = Math.sin(state.runnerArrowAngle);
-          const px = -uy;
-          const py = ux;
-
-          const tipR = 13.5;
-          const tailR = 9.5;
-          const wingR = 9.0;
-          const notchR = 4.2;
-
-          ctx.beginPath();
-          ctx.moveTo(rp.x + ux * tipR, rp.y + uy * tipR);
-          ctx.lineTo(rp.x - ux * tailR - px * wingR, rp.y - uy * tailR - py * wingR);
-          ctx.lineTo(rp.x - ux * notchR, rp.y - uy * notchR);
-          ctx.lineTo(rp.x - ux * tailR + px * wingR, rp.y - uy * tailR + py * wingR);
-          ctx.closePath();
-          ctx.fillStyle = '#ffffff';
-          ctx.fill();
-          ctx.lineWidth = 1.4;
-          ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-          ctx.stroke();
-          ctx.restore();
-
-          // Floating Callout Pill above runner
-          const bubbleText = `${formatPace(cur.pace)} /km  •  ♥ ${cur.hr} bpm`;
-          ctx.font = '800 22px -apple-system, BlinkMacSystemFont, sans-serif';
-          const bw = ctx.measureText(bubbleText).width + 36;
-          const bh = 44;
-          const bx = clamp(rp.x - bw / 2, 24, W - bw - 24);
-          const by = clamp(rp.y - 76, 260, H - 720);
-          roundRectPath(ctx, bx, by, bw, bh, 22);
-          ctx.fillStyle = 'rgba(11, 17, 32, 0.92)';
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = 'rgba(249, 115, 22, 0.78)';
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(bubbleText, bx + bw / 2, by + bh / 2 + 1);
-        }
-
-        // Layout margins (IG Reels / TikTok Safe Zone shifts HUD inward)
-        const topY = state.safeZoneLayout ? 135 : 54;
-        const padX = state.safeZoneLayout ? 56 : 36;
-        const cardW = W - padX * 2;
-        const bottomSafe = state.safeZoneLayout ? 235 : 54;
-
-        // 3. TOP HEADER CARD
-        const hdrH = 122;
-        roundRectPath(ctx, padX, topY, cardW, hdrH, 26);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.89)';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-        ctx.stroke();
-
-        roundRectPath(ctx, padX + 20, topY + 23, 76, 76, 18);
-        ctx.fillStyle = '#f97316';
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 38px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('🏃', padX + 58, topY + 62);
-
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = '800 30px -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText((state.title || 'Aktivitas Lari').slice(0, 26), padX + 114, topY + 56);
-
-        const dateStr = act.startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-        ctx.font = '600 19px -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText(`${dateStr}  •  ${act.sport}  •  ${Math.round(state.speedMultiplier)}X SPEED`, padX + 114, topY + 90);
-
-        ctx.textAlign = 'right';
-        ctx.font = '800 40px -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(formatClock(cur.t), padX + cardW - 24, topY + 58);
-
-        ctx.font = '600 18px -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText(`dari ${formatClock(act.totalTime)}`, padX + cardW - 24, topY + 90);
-
-        // 4. PACE LEGEND BAR & KM PILL
-        const barY = topY + hdrH + 16;
-        roundRectPath(ctx, padX, barY, 340, 40, 20);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
-        ctx.fill();
-        ctx.font = '800 15px sans-serif';
-        ctx.fillStyle = '#cbd5e1';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('FAST', padX + 18, barY + 21);
-
-        const gradPace = ctx.createLinearGradient(padX + 74, 0, padX + 258, 0);
-        gradPace.addColorStop(0, '#10b981');
-        gradPace.addColorStop(0.35, '#eab308');
-        gradPace.addColorStop(0.7, '#f97316');
-        gradPace.addColorStop(1, '#ef4444');
-        roundRectPath(ctx, padX + 74, barY + 14, 184, 12, 6);
-        ctx.fillStyle = gradPace;
-        ctx.fill();
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillText('SLOW', padX + 270, barY + 21);
-
-        const kmText = `KM ${Math.floor(cur.dist / 1000) + 1}  •  ${(cur.dist / 1000).toFixed(2)} km`;
-        ctx.font = '800 18px sans-serif';
-        const kmW = ctx.measureText(kmText).width + 36;
-        roundRectPath(ctx, padX + cardW - kmW, barY, kmW, 40, 20);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.fillText(kmText, padX + cardW - kmW / 2, barY + 21);
-
-        // 5. BOTTOM TELEMETRY HUD CARD
-        const hudH = 498;
-        const hudY = H - bottomSafe - hudH;
-        roundRectPath(ctx, padX, hudY, cardW, hudH, 30);
-        ctx.fillStyle = 'rgba(13, 19, 33, 0.91)';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
-        ctx.stroke();
-
-        roundRectPath(ctx, padX + 28, hudY, cardW - 56, 5, 3);
-        ctx.fillStyle = '#f97316';
-        ctx.fill();
-
-        const innerX = padX + 28;
-        const innerW = cardW - 56;
-        const col2X = innerX + innerW * 0.52;
-        const progress = clamp(cur.dist / Math.max(1, act.totalDist), 0, 1);
-
-        // Row 1: DISTANCE & CURRENT PACE
-        const r1Y = hudY + 34;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.font = '700 17px sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('DISTANCE', innerX, r1Y);
-
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#fb923c';
-        ctx.fillText(`${Math.round(progress * 100)}%`, col2X - 24, r1Y);
-
-        drawMetricValue(
-          ctx, innerX, r1Y + 56,
-          (cur.dist / 1000).toFixed(2), 'km',
-          '800 52px -apple-system, BlinkMacSystemFont, sans-serif',
-          '700 24px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#f97316', '#cbd5e1', 8
-        );
-        ctx.textAlign = 'left';
-        ctx.font = '600 18px sans-serif';
-        ctx.fillStyle = '#64748b';
-        ctx.fillText(`dari ${(act.totalDist / 1000).toFixed(2)} km total`, innerX, r1Y + 86);
-
-        ctx.font = '700 17px sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('CURRENT PACE', col2X, r1Y);
-
-        drawMetricValue(
-          ctx, col2X, r1Y + 56,
-          formatPace(cur.pace), '/km',
-          '800 52px -apple-system, BlinkMacSystemFont, sans-serif',
-          '700 24px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#ffffff', '#cbd5e1', 8
-        );
-        ctx.font = '600 18px sans-serif';
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`${(cur.speed * 3.6).toFixed(1)} km/h  •  Avg ${formatPace(act.avgPace)}/km`, col2X, r1Y + 86);
-
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(innerX, hudY + 144);
-        ctx.lineTo(innerX + innerW, hudY + 144);
-        ctx.stroke();
-
-        // Row 2: HEART RATE | ELEVATION | CALORIES
-        const r2Y = hudY + 178;
-        const c3W = innerW / 3;
-        const cHrX = innerX;
-        const cElX = innerX + c3W;
-        const cCalX = innerX + c3W * 2;
-
-        const zone = getHRZone(cur.hr, act.maxHr);
-        ctx.font = '700 16px sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('HEART RATE', cHrX, r2Y);
-
-        roundRectPath(ctx, cHrX + 122, r2Y - 17, 42, 22, 6);
-        ctx.fillStyle = zone.color;
-        ctx.fill();
-        ctx.fillStyle = '#0b1120';
-        ctx.font = '800 14px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(zone.label, cHrX + 143, r2Y - 1);
-
-        drawMetricValue(
-          ctx, cHrX, r2Y + 46,
-          `♥ ${cur.hr}`, 'bpm',
-          '800 38px -apple-system, BlinkMacSystemFont, sans-serif',
-          '700 19px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#fb7185', '#cbd5e1', 7
-        );
-        ctx.textAlign = 'left';
-        ctx.font = '600 16px sans-serif';
-        ctx.fillStyle = '#64748b';
-        ctx.fillText(`Avg ${act.avgHr} • Max ${act.maxHr}`, cHrX, r2Y + 74);
-
-        ctx.font = '700 16px sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('ELEVATION', cElX, r2Y);
-        ctx.fillStyle = cur.grade >= 0 ? '#10b981' : '#38bdf8';
-        ctx.fillText(`${cur.grade >= 0 ? '+' : ''}${cur.grade.toFixed(1)}%`, cElX + 112, r2Y);
-
-        drawMetricValue(
-          ctx, cElX, r2Y + 46,
-          `${Math.round(cur.alt)}`, 'm',
-          '800 38px -apple-system, BlinkMacSystemFont, sans-serif',
-          '700 19px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#ffffff', '#cbd5e1', 7
-        );
-        ctx.font = '600 16px sans-serif';
-        ctx.fillStyle = '#10b981';
-        ctx.fillText(`Gain +${cur.gainSoFar} m`, cElX, r2Y + 74);
-
-        ctx.font = '700 16px sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('CALORIES', cCalX, r2Y);
-
-        drawMetricValue(
-          ctx, cCalX, r2Y + 46,
-          `${cur.cal}`, 'kcal',
-          '800 38px -apple-system, BlinkMacSystemFont, sans-serif',
-          '700 19px -apple-system, BlinkMacSystemFont, sans-serif',
-          '#fbbf24', '#cbd5e1', 7
-        );
-        ctx.font = '600 16px sans-serif';
-        ctx.fillStyle = '#64748b';
-        ctx.fillText(`Total ${act.totalCal} kcal`, cCalX, r2Y + 74);
-
-        // Row 3: LIVE ELEVATION PROFILE (Offscreen cached background)
-        const r3Y = hudY + 286;
-        ctx.font = '800 16px sans-serif';
-        ctx.fillStyle = '#f97316';
-        ctx.fillText('LIVE ELEVATION PROFILE', innerX, r3Y);
-
-        ctx.textAlign = 'right';
-        ctx.font = '600 15px sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText(`Min ${Math.round(act.minAlt)}m • Max ${Math.round(act.maxAlt)}m • Gain +${act.elevGain}m`, innerX + innerW, r3Y);
-
-        const chX = padX + 74;
-        const chY = r3Y + 22;
-        const chW = cardW - 104;
-        const chH = 128;
-
-        ensureElevationChartCache(act, chW, chH);
-        ctx.drawImage(elevCacheCanvas, padX, chY - 8);
-
-        const altMin = Math.floor(act.minAlt - 5);
-        const altMax = Math.ceil(act.maxAlt + 5);
-        const altSpan = Math.max(10, altMax - altMin);
-        const pts = act.points;
-        const step = Math.max(1, Math.floor(pts.length / 160));
-        const curChX = chX + progress * chW;
-        const curChY = chY + chH - ((cur.alt - altMin) / altSpan) * chH;
-
-        ctx.beginPath();
-        ctx.moveTo(chX, chY + chH);
-        for (let i = 0; i <= cur.index; i += step) {
-          const px = chX + (pts[i].dist / Math.max(1, act.totalDist)) * chW;
-          const py = chY + chH - ((pts[i].alt - altMin) / altSpan) * chH;
-          ctx.lineTo(px, py);
-        }
-        ctx.lineTo(curChX, curChY);
-        ctx.lineTo(curChX, chY + chH);
-        ctx.closePath();
-        const elevGrad = ctx.createLinearGradient(0, chY, 0, chY + chH);
-        elevGrad.addColorStop(0, 'rgba(249, 115, 22, 0.55)');
-        elevGrad.addColorStop(1, 'rgba(249, 115, 22, 0.05)');
-        ctx.fillStyle = elevGrad;
-        ctx.fill();
-
-        ctx.beginPath();
-        for (let i = 0; i <= cur.index; i += step) {
-          const px = chX + (pts[i].dist / Math.max(1, act.totalDist)) * chW;
-          const py = chY + chH - ((pts[i].alt - altMin) / altSpan) * chH;
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.lineTo(curChX, curChY);
-        ctx.strokeStyle = '#f97316';
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(curChX, chY);
-        ctx.lineTo(curChX, chY + chH);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(curChX, curChY, 7, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#f97316';
-        ctx.stroke();
-
-        const elevPillTxt = `${Math.round(cur.alt)} m`;
-        ctx.font = '800 15px sans-serif';
-        const epW = ctx.measureText(elevPillTxt).width + 20;
-        const epX = clamp(curChX + 12, chX, chX + chW - epW);
-        const epY = clamp(curChY - 14, chY, chY + chH - 26);
-        roundRectPath(ctx, epX, epY, epW, 26, 8);
-        ctx.fillStyle = '#0f172a';
-        ctx.fill();
-        ctx.strokeStyle = '#f97316';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(elevPillTxt, epX + epW / 2, epY + 13);
-
-        // 6. IG / TIKTOK SAFE ZONE GUIDE (PREVIEW ONLY)
-        if (!isExportFrame && state.showSafeZoneGuide) {
-          ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
-          ctx.fillRect(0, 0, W, 125);
-          ctx.fillRect(0, H - 225, W, 225);
-          ctx.fillRect(W - 140, H - 720, 140, 495);
-          ctx.strokeStyle = 'rgba(244, 63, 94, 0.8)';
-          ctx.setLineDash([12, 8]);
-          ctx.lineWidth = 3;
-          ctx.strokeRect(48, 125, W - 96, H - 350);
-          ctx.setLineDash([]);
-        }
-      }
-
-      // =========================================================================
-      // 8. PLAYBACK, IDLE SLEEP (0% GPU) & RESOLUTION ENGINE
-      // =========================================================================
-      function updateEngineStatusPill() {
-        const pill = $('engineStatusPill');
-        if (!pill) return;
-        if (state.isExporting) {
-          pill.className = 'pill pill-export';
-          pill.innerHTML = `<span class="dot"></span> Ekspor ${state.exportResolution}`;
-        } else if (state.isPlaying) {
-          pill.className = 'pill pill-active';
-          pill.innerHTML = `<span class="dot"></span> Aktif (${state.mobileLightMode ? '540p' : '720p'} · 30fps)`;
-        } else {
-          pill.className = 'pill pill-idle';
-          pill.innerHTML = `<span class="dot"></span> Idle (Hemat GPU)`;
-        }
-      }
-
-      function setRenderDimensions(w, h) {
-        if (state.canvasWidth === w && state.canvasHeight === h && exportCanvas.width === w) return;
-        state.canvasWidth = w;
-        state.canvasHeight = h;
-        exportCanvas.width = w;
-        exportCanvas.height = h;
-        const host = $('maplibreHost');
-        if (host) {
-          host.style.width = `${w}px`;
-          host.style.height = `${h}px`;
-        }
-        if (map && state.mapReady) map.resize();
-      }
-
-      function applyPreviewResolution() {
-        const desc = $('lightModeDesc');
-        if (state.mobileLightMode) {
-          setRenderDimensions(540, 960);
-          if (desc) desc.textContent = 'Preview 540p · 30fps · Idle 0% GPU saat Pause';
-        } else {
-          setRenderDimensions(720, 1280);
-          if (desc) desc.textContent = 'Mode Penuh: Preview 720p · 30fps · Idle 0% GPU saat Pause';
-        }
-        updateEngineStatusPill();
-      }
-
-      function renderOnce() {
-        if (state.isPlaying || state.isExporting || renderPending) return;
-        renderPending = true;
-        requestAnimationFrame(() => {
-          renderPending = false;
-          if (!state.isPlaying && !state.isExporting && state.activity) {
-            renderCompositeFrame(false, 0.033);
-          }
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      function waitForMap3DRender(timeoutMs) {
+        if (state.mapMode !== '3d' || !map || !state.mapReady) return Promise.resolve();
+        return new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve();
+          };
+          const timer = setTimeout(finish, timeoutMs || 120);
+          map.once('render', finish);
+          map.triggerRepaint();
         });
       }
 
-      function updatePlaybackUI() {
-        if (!state.activity) return;
-        if (uiCurrentTime) uiCurrentTime.textContent = formatClock(state.currentTime);
-        if (uiTotalTime) uiTotalTime.textContent = formatClock(state.activity.totalTime);
-        if (timelineSlider) {
-          timelineSlider.value = Math.round((state.currentTime / Math.max(1, state.activity.totalTime)) * 1000);
-        }
-      }
-
-      function setPlaying(playing) {
-        state.isPlaying = playing;
-        if (!playing && state.rafId) {
-          cancelAnimationFrame(state.rafId);
-          state.rafId = null;
-        }
-        const btn = $('btnPlayPause');
-        if (btn) btn.textContent = playing ? '⏸ Pause' : '▶ Play';
-        updateEngineStatusPill();
-        if (playing) {
-          if (state.activity && state.currentTime >= state.activity.totalTime) state.currentTime = 0;
-          state.lastFrameTs = performance.now();
-          state.lastRenderTs = 0;
-          state.rafId = requestAnimationFrame(animationLoop);
-        }
-      }
-
-      function animationLoop(now) {
-        if (!state.isPlaying || !state.activity || state.isExporting) return;
-
-        const minInterval = state.mobileLightMode ? 35 : 33;
-        if (now - state.lastRenderTs < minInterval) {
-          state.rafId = requestAnimationFrame(animationLoop);
-          return;
-        }
-        state.lastRenderTs = now;
-
-        const dt = clamp((now - state.lastFrameTs) / 1000, 0.008, 0.06);
-        state.lastFrameTs = now;
-        state.currentTime += dt * state.speedMultiplier;
-
-        if (state.currentTime >= state.activity.totalTime) {
-          state.currentTime = state.activity.totalTime;
-          update3DCamera(dt, false);
-          renderCompositeFrame(false, dt);
-          updatePlaybackUI();
-          setPlaying(false);
-          return;
-        }
-
-        update3DCamera(dt, false);
-        renderCompositeFrame(false, dt);
-        updatePlaybackUI();
-        state.rafId = requestAnimationFrame(animationLoop);
-      }
-
-      // =========================================================================
-      // 9. HD VIDEO EXPORTER (WEBCODECS MP4 + MEDIARECORDER FALLBACK)
-      // =========================================================================
       async function detectEncoder() {
         const badge = $('encoderBadge');
         if (!badge) return;
         if (typeof window.VideoEncoder !== 'undefined') {
-          const profiles = ['avc1.4d002a', 'avc1.42001f'];
+          const profiles = ['avc1.420028', 'avc1.4d0028', 'avc1.640028', 'avc1.42E01E'];
+          const hwModes = ['prefer-hardware', 'no-preference'];
           for (const codec of profiles) {
-            try {
-              const res = await window.VideoEncoder.isConfigSupported({ codec, width: 720, height: 1280, bitrate: 5_000_000, framerate: 30 });
-              if (res && res.supported) {
-                state.webcodecsH264Profile = codec;
-                badge.innerHTML = `<span class="dot" style="color:#10b981"></span> MP4 H.264 Siap`;
-                return;
+            for (const hardwareAcceleration of hwModes) {
+              try {
+                const res = await window.VideoEncoder.isConfigSupported({
+                  codec,
+                  width: 720,
+                  height: 1280,
+                  bitrate: 3_200_000,
+                  framerate: 30,
+                  latencyMode: 'realtime',
+                  hardwareAcceleration
+                });
+                if (res && res.supported) {
+                  state.webcodecsH264Profile = { codec, hardwareAcceleration };
+                  badge.innerHTML = `<span class="dot" style="color:#10b981"></span> MP4 H.264 Siap`;
+                  return;
+                }
+              } catch (_) {}
+            }
+          }
+        }
+        badge.innerHTML = `<span class="dot" style="color:#f59e0b"></span> MediaRecorder`;
+      }
+
+      function triggerDownload(blob, ext) {
+        const url = URL.createObjectURL(blob);
+        const safe = (state.title || 'fit_replay').replace(/[^a-z0-9\-_]+/gi, '_').toLowerCase();
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safe}_${state.exportResolution}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }
+
+      async function startExport() {
+        if (!state.activity || state.isExporting) return;
+        state.isExporting = true;
+        state.cancelExportFlag = false;
+        setPlaying(false);
+        updateEngineStatusPill();
+
+        const btn = $('btnExportMP4');
+        const progBox = $('exportProgressBox');
+        const recPill = $('recordingPill');
+        const statusTxt = $('exportStatusText');
+        const pctTxt = $('exportPercentText');
+        const progBar = $('exportProgressBar');
+        const metaTxt = $('exportMetaText');
+
+        if (btn) btn.disabled = true;
+        if (progBox) progBox.classList.add('show');
+        if (recPill) recPill.classList.add('show');
+
+        const is720 = state.exportResolution === '720p';
+        const expW = is720 ? 720 : 1080;
+        const expH = is720 ? 1280 : 1920;
+        const fps = 30;
+        const bitrate = is720 ? 3_200_000 : 5_500_000;
+        setRenderDimensions(expW, expH);
+
+        const durationSec = clamp(state.activity.totalTime / state.speedMultiplier, 5, 90);
+        const totalFrames = Math.ceil(durationSec * fps);
+
+        state.currentTime = 0;
+        state.orbitAngle = -20;
+        state.snapArrow = true;
+        update3DCamera(1 / fps, true);
+        await waitForMap3DRender(120);
+        renderCompositeFrame(true, 1 / fps);
+
+        // Path A: Anti-OOM WebCodecs H.264 + lazy-imported mp4-muxer
+        if (state.webcodecsH264Profile) {
+          let encoder = null;
+          let target = null;
+          let muxer = null;
+          try {
+            if (statusTxt) statusTxt.textContent = 'Memuat MP4 Muxer...';
+            const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs');
+            target = new ArrayBufferTarget();
+            muxer = new Muxer({
+              target,
+              video: { codec: 'avc', width: expW, height: expH },
+              fastStart: 'in-memory'
+            });
+
+            let encoderErr = null;
+            encoder = new window.VideoEncoder({
+              output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+              error: (e) => {
+                encoderErr = e;
+                console.error('Encoder error:', e);
               }
-            } catch (_) {}
+            });
+
+            encoder.configure({
+              codec: state.webcodecsH264Profile.codec,
+              width: expW,
+              height: expH,
+              bitrate,
+              framerate: fps,
+              latencyMode: 'realtime',
+              hardwareAcceleration: state.webcodecsH264Profile.hardwareAcceleration,
+              avc: { format: 'avc' }
+            });
+
+            const frameDurUs = Math.round(1_000_000 / fps);
+            if (statusTxt) statusTxt.textContent = `Merender MP4 ${state.exportResolution}...`;
+
+            for (let f = 0; f < totalFrames; f++) {
+              if (state.cancelExportFlag || encoderErr) break;
+
+              // Strict backpressure: never let raw frames pile up in Android RAM
+              while (encoder.encodeQueueSize >= 2 && !state.cancelExportFlag && !encoderErr) {
+                await sleep(10);
+              }
+              if (state.cancelExportFlag || encoderErr) break;
+
+              state.currentTime = (f / Math.max(1, totalFrames - 1)) * state.activity.totalTime;
+              update3DCamera(1 / fps, false);
+              if (state.mapMode === '3d') await waitForMap3DRender(120);
+              renderCompositeFrame(true, 1 / fps);
+
+              const vf = new window.VideoFrame(exportCanvas, { timestamp: f * frameDurUs, duration: frameDurUs });
+              try {
+                encoder.encode(vf, { keyFrame: f % 90 === 0 });
+              } finally {
+                vf.close();
+              }
+
+              // Periodic hardware flush every 90 frames (3s) to release Android GraphicBuffers
+              if (f > 0 && f % 90 === 0) {
+                await encoder.flush();
+                await sleep(40);
+              } else if (f % 15 === 0) {
+                await sleep(4);
+              }
+
+              if (f % 4 === 0 || f === totalFrames - 1) {
+                const pct = Math.round(((f + 1) / totalFrames) * 100);
+                if (pctTxt) pctTxt.textContent = `${pct}%`;
+                if (progBar) progBar.style.width = `${pct}%`;
+                if (metaTxt) metaTxt.textContent = `Frame ${f + 1} / ${totalFrames}`;
+              }
+            }
+
+            if (encoderErr) throw encoderErr;
+
+            if (!state.cancelExportFlag) {
+              if (statusTxt) statusTxt.textContent = 'Menyimpan file MP4...';
+              await encoder.flush();
+              muxer.finalize();
+              const outBlob = new Blob([target.buffer], { type: 'video/mp4' });
+              triggerDownload(outBlob, 'mp4');
+              showToast('Video MP4 HD berhasil diunduh!', 'ok');
+            } else {
+              showToast('Ekspor video dibatalkan.', 'warn');
+            }
+            return finishExportUI();
+          } catch (err) {
+            console.warn('WebCodecs fallback to MediaRecorder:', err);
+          } finally {
+            try { if (encoder && encoder.state !== 'closed') encoder.close(); } catch (_) {}
+            target = null;
+            muxer = null;
           }
         }
         badge.innerHTML = `<span class="dot" style="color:#f59e0b"></span> MediaRecorder`;
