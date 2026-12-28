@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FIT Replay Studio Pro — Peta Telemetri 2D/3D &amp; Ekspor Video HD</title>
+  <title>FIT Replay Studio Pro — 3D Terrain Telemetry &amp; IG Reels / TikTok Exporter</title>
 
   <!-- Open Graph Meta Tags untuk Preview Link WhatsApp & Media Sosial -->
   <meta property="og:title" content="FIT Replay Studio Pro — Peta Telemetri Lari 2D/3D &amp; MP4 Reels" />
@@ -12,12 +12,12 @@
 
   <style>
     :root {
-      --bg-main: #0b1120;
-      --bg-card: #111827;
-      --bg-card-2: #1e293b;
-      --bg-input: #090e1a;
-      --border: #263147;
-      --border-strong: #374663;
+      --bg-main: #0b0f19;
+      --bg-card: #131a2a;
+      --bg-card-2: #1c263b;
+      --bg-input: #090d16;
+      --border: #1e293b;
+      --border-strong: #334155;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
       --text-dim: #64748b;
@@ -53,7 +53,7 @@
       color: inherit;
     }
 
-    /* Diagnostic Error Banner (hidden unless runtime error occurs) */
+    /* Diagnostic Error Banner */
     #errorBanner {
       display: none;
       background: #881337;
@@ -73,7 +73,7 @@
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(11, 17, 32, 0.94);
+      background: rgba(11, 15, 25, 0.94);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
@@ -284,7 +284,7 @@
       width: 100%;
     }
 
-    #exportCanvas {
+    #hudCanvas {
       display: block;
       width: auto;
       height: auto;
@@ -293,7 +293,7 @@
       aspect-ratio: 9 / 16;
       border-radius: 22px;
       border: 2px solid var(--border-strong);
-      background-color: #090e1a;
+      background-color: #090d16;
       box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75);
     }
 
@@ -542,7 +542,7 @@
       justify-content: space-between;
       gap: 10px;
       padding: 8px 0;
-      border-bottom: 1px solid rgba(38, 49, 71, 0.6);
+      border-bottom: 1px solid rgba(30, 41, 59, 0.7);
     }
 
     .switch-row:last-child {
@@ -609,7 +609,7 @@
     .dropzone {
       display: block;
       border: 2px dashed var(--border-strong);
-      background: rgba(9, 14, 26, 0.75);
+      background: rgba(9, 13, 22, 0.75);
       border-radius: var(--radius-md);
       padding: 16px 12px;
       text-align: center;
@@ -639,6 +639,12 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
     }
 
     /* Export Progress */
@@ -752,7 +758,7 @@
 </head>
 <body>
 
-  <!-- Hidden Diagnostic Error Banner -->
+  <!-- Diagnostic Error Banner -->
   <div id="errorBanner"></div>
 
   <!-- Header -->
@@ -765,7 +771,7 @@
             FIT Replay Studio Pro
             <span class="badge-pro">2D/3D + MP4</span>
           </h1>
-          <p class="brand-sub">Peta Telemetri Lari &amp; Ekspor Video Reels / TikTok</p>
+          <p class="brand-sub">3D Terrain Telemetry &amp; IG Reels / TikTok Exporter</p>
         </div>
       </div>
       <div class="status-group">
@@ -775,7 +781,7 @@
         </span>
         <span id="encoderBadge" class="pill">
           <span class="dot" style="color:#38bdf8"></span>
-          Memeriksa Encoder...
+          Memeriksa Codec...
         </span>
       </div>
     </div>
@@ -788,7 +794,7 @@
     <section class="col-preview">
       <div class="stage-card">
         <div class="canvas-wrap">
-          <canvas id="exportCanvas" width="540" height="960"></canvas>
+          <canvas id="hudCanvas" width="540" height="960"></canvas>
           <div id="recordingPill" class="rec-badge">
             <span class="dot"></span> MERENDER VIDEO
           </div>
@@ -819,10 +825,10 @@
         </div>
 
         <div class="controls-row" style="margin-bottom:0;">
-          <span style="font-size:11px; font-weight:700; color:var(--text-muted);">DURASI REELS (AUTO-FIT):</span>
+          <span style="font-size:11px; font-weight:700; color:var(--text-muted);">DURASI VIDEO (AUTO-FIT):</span>
           <div class="btn-group" id="durationBtnGroup">
             <button type="button" class="btn-chip" data-dur="15">15s</button>
-            <button type="button" class="btn-chip active" data-dur="30">30s Ideal</button>
+            <button type="button" class="btn-chip active" data-dur="30">30s</button>
             <button type="button" class="btn-chip" data-dur="45">45s</button>
             <button type="button" class="btn-chip" data-dur="60">60s</button>
           </div>
@@ -854,7 +860,6 @@
           </h2>
         </div>
 
-        <!-- Android-friendly <label for="fileInput"> -->
         <label for="fileInput" id="dropzone" class="dropzone">
           <div class="dropzone-title">📂 Ketuk atau Tarik File .FIT / .GPX / .TCX</div>
           <div class="dropzone-sub">100% diproses lokal di browser Anda (aman &amp; privat)</div>
@@ -862,8 +867,8 @@
         <input id="fileInput" type="file" accept=".fit,.gpx,.tcx,.xml,application/octet-stream,*/*" class="hidden" />
 
         <div class="grid-2" style="margin-bottom:10px;">
-          <button id="btnDemoMountain" type="button" class="btn btn-sm">⛰️ Demo Trail 3D</button>
-          <button id="btnDemoJakarta" type="button" class="btn btn-sm">🏙️ Demo Jakarta</button>
+          <button id="btnDemoMountain" type="button" class="btn btn-sm">⛰️ Demo Trail 3D (Gunung Gede)</button>
+          <button id="btnDemoJakarta" type="button" class="btn btn-sm">🏙️ Demo Jakarta (Flat)</button>
         </div>
 
         <div class="field">
@@ -891,27 +896,27 @@
         </div>
 
         <div class="field">
-          <label class="field-label" for="selectMapStyle">Gaya Peta (Gratis Tanpa API Key)</label>
-          <select id="selectMapStyle" class="select-box">
-            <option value="satellite">Satellite (Esri World Imagery)</option>
-            <option value="topo">Topo Trail (Esri World Topo)</option>
-            <option value="street">Street Map (Esri World Street)</option>
-          </select>
+          <div class="field-label">Gaya Peta (Gratis Tanpa API Key)</div>
+          <div class="grid-3" id="mapStyleBtnGroup">
+            <button type="button" class="btn-chip active" data-style="satellite">Satellite 3D</button>
+            <button type="button" class="btn-chip" data-style="topo">Topo Trail</button>
+            <button type="button" class="btn-chip" data-style="street">Street Map</button>
+          </div>
         </div>
 
         <div id="panel3DControls" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <div class="field">
-            <label class="field-label" for="selectCameraMode">Mode Kamera Drone 3D</label>
-            <select id="selectCameraMode" class="select-box">
-              <option value="follow3d">3D Follow Drone (Sinematik Smooth)</option>
-              <option value="orbit3d">3D Orbit (Putar Mengelilingi Rute)</option>
-              <option value="overview3d">3D Overview (Seluruh Rute)</option>
-            </select>
+            <div class="field-label">Mode Kamera Drone 3D</div>
+            <div class="grid-3" id="cameraModeBtnGroup">
+              <button type="button" class="btn-chip active" data-cam="follow3d">3D Follow</button>
+              <button type="button" class="btn-chip" data-cam="orbit3d">3D Orbit</button>
+              <button type="button" class="btn-chip" data-cam="overview3d">Overview</button>
+            </div>
           </div>
 
           <div class="field">
             <div class="field-label">
-              <span>Tinggi Gunung (Exaggeration)</span>
+              <span>Tinggi Gunung</span>
               <span id="lblExaggeration" style="color:#fb923c;">1.5x</span>
             </div>
             <input id="sliderExaggeration" type="range" min="1.0" max="2.5" step="0.1" value="1.5" />
@@ -919,7 +924,7 @@
 
           <div class="field">
             <div class="field-label">
-              <span>Sudut Kamera (Pitch)</span>
+              <span>Sudut Kamera</span>
               <span id="lblPitch" style="color:#fb923c;">58°</span>
             </div>
             <input id="sliderPitch" type="range" min="35" max="72" step="1" value="58" />
@@ -938,7 +943,7 @@
 
         <div class="switch-row">
           <div>
-            <div class="switch-title">Layout Aman IG / TikTok</div>
+            <div class="switch-title">Layout Aman IG/TikTok</div>
             <div class="switch-desc">Geser HUD agar tidak tertutup caption &amp; tombol kanan</div>
           </div>
           <label class="toggle">
@@ -949,8 +954,8 @@
 
         <div class="switch-row">
           <div>
-            <div class="switch-title">Panduan Safe Zone (Preview Saja)</div>
-            <div class="switch-desc">Garis merah penanda area aman (hilang saat diekspor)</div>
+            <div class="switch-title">Panduan Safe Zone</div>
+            <div class="switch-desc">Garis merah penanda area aman (hanya di preview, hilang saat ekspor)</div>
           </div>
           <label class="toggle">
             <input id="toggleSafeZoneGuide" type="checkbox" />
@@ -964,7 +969,7 @@
         <div class="card-header">
           <h2 class="card-title">
             <span class="title-dot" style="background:#f43f5e;"></span>
-            4. Ekspor Video HD (MP4)
+            4. Ekspor Video HD
           </h2>
           <span id="exportResBadge" class="pill" style="padding:3px 8px;">720×1280 • 9:16</span>
         </div>
@@ -972,12 +977,12 @@
         <div class="field">
           <label class="field-label" for="selectExportRes">Resolusi Ekspor Video</label>
           <select id="selectExportRes" class="select-box">
-            <option value="720p">720p HD (720×1280 · 30 FPS) — Direkomendasikan HP (Dingin &amp; Cepat)</option>
-            <option value="1080p">1080p Full HD (1080×1920 · 30 FPS) — Terbaik untuk Laptop/PC</option>
+            <option value="720p">720p HD (720×1280 · 30 FPS) — Direkomendasikan HP</option>
+            <option value="1080p">1080p Full HD (1080×1920 · 30 FPS) — Desktop / Kualitas Maks</option>
           </select>
         </div>
 
-        <button id="btnExportMP4" type="button" class="btn btn-export">🎬 Ekspor Video HD (MP4)</button>
+        <button id="btnExportMP4" type="button" class="btn btn-export">🎬 Ekspor Video HD</button>
 
         <div id="exportProgressBox" class="progress-box">
           <div class="progress-head">
@@ -989,7 +994,7 @@
           </div>
           <div class="meta-row">
             <span id="exportMetaText">Frame 0 / 0</span>
-            <button id="btnCancelExport" type="button" class="btn btn-danger btn-sm">Batalkan</button>
+            <button id="btnCancelExport" type="button" class="btn btn-danger btn-sm">Batal</button>
           </div>
         </div>
       </div>
@@ -1008,7 +1013,7 @@
       'use strict';
 
       // =========================================================================
-      // 0. SAFE DOM HELPERS & DIAGNOSTIC ERROR HANDLER
+      // 1. SAFE DOM HELPERS & ERROR GUARD
       // =========================================================================
       const $ = (id) => document.getElementById(id);
 
@@ -1019,8 +1024,8 @@
             try {
               handler(e);
             } catch (err) {
-              console.error('UI Handler Error [' + id + ']:', err);
-              showToast('Terjadi kesalahan: ' + (err.message || err), 'err');
+              console.error('UI Error [' + id + ']:', err);
+              showToast('Kesalahan: ' + (err.message || err), 'err');
             }
           });
         }
@@ -1036,15 +1041,15 @@
       };
 
       // =========================================================================
-      // 1. STATE & CONFIGURATION
+      // 2. CONFIGURATION & APPLICATION STATE
       // =========================================================================
-      const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
 
       const BASEMAPS = {
         satellite: {
-          name: 'Satellite',
+          name: 'Satellite 3D',
           bg: '#0c1322',
-          routeBase: 'rgba(255, 255, 255, 0.36)',
+          routeBase: 'rgba(255, 255, 255, 0.34)',
           tileUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
           urlFn: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
         },
@@ -1071,10 +1076,10 @@
         currentTime: 0,
         speedMultiplier: 50,
         targetVideoSec: 30,
-        mobileLightMode: isMobileDevice,
-        exportResolution: isMobileDevice ? '720p' : '1080p',
-        canvasWidth: isMobileDevice ? 540 : 720,
-        canvasHeight: isMobileDevice ? 960 : 1280,
+        mobileLightMode: isMobile,
+        exportResolution: isMobile ? '720p' : '1080p',
+        canvasWidth: isMobile ? 540 : 720,
+        canvasHeight: isMobile ? 960 : 1280,
         mapMode: '2d',
         mapStyle: 'satellite',
         cameraMode: 'follow3d',
@@ -1090,31 +1095,32 @@
         cancelExportFlag: false,
         webcodecsH264Profile: null,
 
-        // 3D MapLibre lazy state
+        // MapLibre 3D lazy state
         mapLibreLoading: false,
         mapReady: false,
-
-        // Smooth dt-damped 3D camera state
         camLon: 106.99,
         camLat: -6.76,
         camBearing: 0,
         camZoom: 13.8,
         orbitAngle: -20,
 
-        // Screen-space runner directional arrow
-        runnerArrowAngle: -Math.PI / 2,
+        // Screen-space runner arrow unit vector (no ctx.rotate!)
+        arrowUx: 0,
+        arrowUy: -1,
         snapArrow: true
       };
 
-      const exportCanvas = $('exportCanvas');
-      const ctx = exportCanvas.getContext('2d', { alpha: false });
+      const hudCanvas = $('hudCanvas');
+      const ctx = hudCanvas.getContext('2d', { alpha: false });
       const timelineSlider = $('timelineSlider');
       const uiCurrentTime = $('uiCurrentTime');
       const uiTotalTime = $('uiTotalTime');
 
       let map = null;
       let renderPending = false;
-      let lastGeoJsonIdx = -1;
+      let lastGradientBucket = -1;
+
+      // 2D LRU Tile Cache (capped at 64 tiles for low RAM)
       const tileCache = new Map();
       const MAX_2D_TILES = 64;
 
@@ -1135,8 +1141,10 @@
       let elevCacheKey = '';
 
       // =========================================================================
-      // 2. UTILITY & FORMATTING HELPERS
+      // 3. UTILITY, MATH & CANVAS DRAWING HELPERS
       // =========================================================================
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
       function showToast(msg, type) {
         const container = $('toastContainer');
         if (!container) return;
@@ -1197,10 +1205,10 @@
         const span = Math.max(60, maxPace - minPace);
         const t = clamp((paceSecPerKm - minPace) / span, 0, 1);
         const stops = [
-          [16, 185, 129],
-          [234, 179, 8],
-          [249, 115, 22],
-          [239, 68, 68]
+          [34, 197, 94],   // fast green #22c55e
+          [234, 179, 8],   // medium yellow #eab308
+          [249, 115, 22],  // slow orange #f97316
+          [239, 68, 68]    // steep red #ef4444
         ];
         const idx = Math.min(2, Math.floor(t * 3));
         const localT = (t * 3) - idx;
@@ -1214,7 +1222,7 @@
       function getHRZone(hr, maxHr) {
         const pct = hr / Math.max(160, maxHr || 185);
         if (pct < 0.6) return { label: 'Z1', color: '#38bdf8' };
-        if (pct < 0.7) return { label: 'Z2', color: '#10b981' };
+        if (pct < 0.7) return { label: 'Z2', color: '#22c55e' };
         if (pct < 0.8) return { label: 'Z3', color: '#eab308' };
         if (pct < 0.9) return { label: 'Z4', color: '#f97316' };
         return { label: 'Z5', color: '#ef4444' };
@@ -1232,8 +1240,36 @@
         return base.slice(0, 36);
       }
 
+      function roundRectPath(c, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rr, y);
+        c.arcTo(x + w, y, x + w, y + h, rr);
+        c.arcTo(x + w, y + h, x, y + h, rr);
+        c.arcTo(x, y + h, x, y, rr);
+        c.arcTo(x, y, x + w, y, rr);
+        c.closePath();
+      }
+
+      // Dynamic metric renderer so value and unit NEVER overlap
+      function drawMetricValue(c, valStr, unitStr, x, y, valFont, unitFont, valColor, unitColor) {
+        c.save();
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+        c.font = valFont;
+        c.fillStyle = valColor;
+        c.fillText(valStr, x, y);
+        const valW = c.measureText(valStr).width;
+        if (unitStr) {
+          c.font = unitFont;
+          c.fillStyle = unitColor;
+          c.fillText(unitStr, x + valW + 8, y);
+        }
+        c.restore();
+      }
+
       // =========================================================================
-      // 3. PURE JS BINARY .FIT, .GPX, AND .TCX PARSERS
+      // 4. PURE JS BINARY .FIT, .GPX, AND .TCX PARSERS
       // =========================================================================
       function parseFIT(arrayBuffer) {
         const dv = new DataView(arrayBuffer);
@@ -1253,7 +1289,7 @@
         let totalCaloriesSession = 0;
 
         const FIT_EPOCH_MS = Date.UTC(1989, 11, 31, 0, 0, 0);
-        const SEMI_TO_DEG = 180 / Math.pow(2, 31);
+        const SEMI_TO_DEG = 180 / 2147483648;
 
         function readFieldVal(view, pos, size, baseType, littleEndian) {
           const bt = baseType & 0x1F;
@@ -1290,7 +1326,7 @@
             return null;
           }
 
-          if (def.globalMsgNum !== 20) return null; // record message
+          if (def.globalMsgNum !== 20) return null; // record
 
           const ts = forcedTs !== null ? forcedTs : (row[253] != null && row[253] !== 0xFFFFFFFF ? row[253] : lastTimestamp);
           if (ts) lastTimestamp = ts;
@@ -1375,7 +1411,7 @@
         }
 
         if (rawPoints.length < 2) throw new Error('Tidak ditemukan titik GPS valid di dalam file .FIT.');
-        return normalizeActivity(rawPoints, sportName, startDate, totalCaloriesSession, 'FIT');
+        return normalizeActivity(rawPoints, sportName, startDate, totalCaloriesSession, 'File FIT');
       }
 
       function parseGPX(xmlText) {
@@ -1400,10 +1436,18 @@
           const hr = hrEl ? parseInt(hrEl.textContent, 10) : null;
 
           if (rawPoints.length === 0 && isFinite(timeMs)) startDate = new Date(timeMs);
-          rawPoints.push({ lat, lon, alt: isFinite(alt) ? alt : null, speed: null, hr: isFinite(hr) ? hr : null, dist: null, cal: null, timeMs });
+          rawPoints.push({
+            lat, lon,
+            alt: isFinite(alt) ? alt : null,
+            speed: null,
+            hr: isFinite(hr) ? hr : null,
+            dist: null,
+            cal: null,
+            timeMs: isFinite(timeMs) ? timeMs : (Date.now() + i * 1000)
+          });
         }
         if (rawPoints.length < 2) throw new Error('Titik GPS pada file GPX tidak valid.');
-        return normalizeActivity(rawPoints, 'RUN', startDate, 0, 'GPX');
+        return normalizeActivity(rawPoints, 'RUN', startDate, 0, 'File GPX');
       }
 
       function parseTCX(xmlText) {
@@ -1435,10 +1479,18 @@
           const dist = distEl ? parseFloat(distEl.textContent) : null;
 
           if (rawPoints.length === 0 && isFinite(timeMs)) startDate = new Date(timeMs);
-          rawPoints.push({ lat, lon, alt: isFinite(alt) ? alt : null, speed: null, hr: isFinite(hr) ? hr : null, dist: isFinite(dist) ? dist : null, cal: null, timeMs });
+          rawPoints.push({
+            lat, lon,
+            alt: isFinite(alt) ? alt : null,
+            speed: null,
+            hr: isFinite(hr) ? hr : null,
+            dist: isFinite(dist) ? dist : null,
+            cal: null,
+            timeMs: isFinite(timeMs) ? timeMs : (Date.now() + i * 1000)
+          });
         }
         if (rawPoints.length < 2) throw new Error('Titik GPS pada file TCX tidak valid.');
-        return normalizeActivity(rawPoints, 'RUN', startDate, 0, 'TCX');
+        return normalizeActivity(rawPoints, 'RUN', startDate, 0, 'File TCX');
       }
 
       function normalizeActivity(rawPoints, sport, startDate, sessionCalories, sourceType) {
@@ -1447,7 +1499,7 @@
         const t0 = rawPoints[0].timeMs;
         let cumDist = 0;
         let lastValidAlt = rawPoints.find(p => p.alt != null)?.alt ?? 20;
-        let lastValidHr = rawPoints.find(p => p.hr != null)?.hr ?? 142;
+        let lastValidHr = rawPoints.find(p => p.hr != null)?.hr ?? 144;
 
         for (let i = 0; i < rawPoints.length; i += step) {
           const p = rawPoints[i];
@@ -1469,7 +1521,7 @@
         let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
         let minAlt = Infinity, maxAlt = -Infinity;
         let elevGain = 0;
-        let refAlt = pts[0].alt; // 1.5m hysteresis threshold to avoid GPS noise inflation
+        let refAlt = pts[0].alt;
         let hrSum = 0, maxHr = 0;
         const paces = [];
 
@@ -1543,23 +1595,23 @@
       }
 
       // =========================================================================
-      // 4. TWO BUILT-IN OFFLINE DEMOS & AWS TERRARIUM DEM ENRICHMENT
+      // 5. BUILT-IN DEMOS & AUTO AWS TERRARIUM DEM ELEVATION
       // =========================================================================
       function createMountainTrailDemo() {
-        // Gunung Gede / Cibodas Trail (~10.5 km, ~650m elevation gain, ~1h 35m)
+        // Gunung Gede Trail (~10.5 km, 1400m -> 2400m -> loop)
         const waypoints = [
-          [-6.7425, 107.0048, 1340],
-          [-6.7485, 106.9990, 1435],
-          [-6.7548, 106.9942, 1540],
-          [-6.7615, 106.9905, 1665],
-          [-6.7685, 106.9875, 1810],
-          [-6.7755, 106.9842, 1965],
-          [-6.7812, 106.9862, 1990],
-          [-6.7765, 106.9918, 1845],
-          [-6.7685, 106.9958, 1690],
-          [-6.7585, 106.9995, 1525],
-          [-6.7495, 107.0028, 1410],
-          [-6.7432, 107.0046, 1345]
+          [-6.7425, 107.0048, 1400],
+          [-6.7485, 106.9990, 1550],
+          [-6.7548, 106.9942, 1730],
+          [-6.7615, 106.9905, 1940],
+          [-6.7685, 106.9875, 2180],
+          [-6.7755, 106.9842, 2370],
+          [-6.7812, 106.9862, 2410],
+          [-6.7765, 106.9918, 2190],
+          [-6.7685, 106.9958, 1950],
+          [-6.7585, 106.9995, 1710],
+          [-6.7495, 107.0028, 1520],
+          [-6.7432, 107.0046, 1405]
         ];
         const raw = [];
         const startMs = Date.UTC(2026, 11, 20, 6, 15, 0);
@@ -1572,18 +1624,18 @@
             const wave = Math.sin(f * Math.PI * 2 + s) * 0.00045;
             const lat = a[0] + (b[0] - a[0]) * f + wave;
             const lon = a[1] + (b[1] - a[1]) * f - wave * 0.8;
-            const alt = a[2] + (b[2] - a[2]) * f + Math.sin(f * Math.PI * 3) * 8;
+            const alt = a[2] + (b[2] - a[2]) * f + Math.sin(f * Math.PI * 3) * 12;
             const climbing = b[2] > a[2];
-            const hr = Math.round((climbing ? 164 : 142) + Math.sin(tSec / 45) * 10);
+            const hr = Math.round((climbing ? 166 : 144) + Math.sin(tSec / 45) * 11);
             raw.push({ lat, lon, alt, speed: null, hr, dist: null, cal: null, timeMs: startMs + tSec * 1000 });
-            tSec += climbing ? 14.5 : 9.5;
+            tSec += climbing ? 15.2 : 9.4;
           }
         }
-        return normalizeActivity(raw, 'TRAIL', new Date(startMs), 790, 'Demo 3D');
+        return normalizeActivity(raw, 'TRAIL', new Date(startMs), 820, 'Demo 3D');
       }
 
       function createJakartaRecoveryDemo() {
-        // Jakarta Kuningan / Epicentrum Loop (~5.28 km, flat)
+        // Jakarta Kuningan / Sudirman Loop (~5.28 km, flat)
         const waypoints = [
           [-6.2145, 106.8305, 14],
           [-6.2195, 106.8310, 16],
@@ -1607,16 +1659,27 @@
             const lat = a[0] + (b[0] - a[0]) * f;
             const lon = a[1] + (b[1] - a[1]) * f;
             const alt = a[2] + (b[2] - a[2]) * f + Math.sin(f * Math.PI * 2) * 1.5;
-            const hr = Math.round(145 + Math.sin(tSec / 35) * 9);
+            const hr = Math.round(148 + Math.sin(tSec / 35) * 10);
             raw.push({ lat, lon, alt, speed: null, hr, dist: null, cal: null, timeMs: startMs + tSec * 1000 });
-            tSec += 6.1;
+            tSec += 5.9;
           }
         }
         return normalizeActivity(raw, 'RUN', new Date(startMs), 342, 'Demo Flat');
       }
 
-      async function enrichElevationFromDEM(act) {
-        if (!act || !act.points.length) return;
+      function loadDemo(type) {
+        if (type === 'jakarta') {
+          loadActivity(createJakartaRecoveryDemo(), 'Jakarta - Recovery', false);
+          showToast('Demo Jakarta (Flat) dimuat', 'ok');
+        } else {
+          loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail', false);
+          showToast('Demo Trail 3D (Gunung Gede) dimuat', 'ok');
+        }
+      }
+
+      async function fetchDemElevation(act) {
+        const targetAct = act || state.activity;
+        if (!targetAct || !targetAct.points.length) return;
         const btn = $('btnFetchDEM');
         if (btn) {
           btn.disabled = true;
@@ -1640,7 +1703,7 @@
           }
 
           const needed = new Map();
-          for (const p of act.points) {
+          for (const p of targetAct.points) {
             const info = latLonToTilePixel(p.lat, p.lon);
             if (!needed.has(info.key)) needed.set(info.key, { tx: info.tx, ty: info.ty });
           }
@@ -1667,21 +1730,28 @@
 
           if (tileMap.size === 0) throw new Error('Gagal mengunduh tile DEM dari AWS.');
 
-          for (let i = 0; i < act.points.length; i++) {
-            const p = act.points[i];
+          // Decode and apply light 3-point smoothing
+          const rawAlts = targetAct.points.map((p) => {
             const info = latLonToTilePixel(p.lat, p.lon);
             const data = tileMap.get(info.key);
             if (data) {
               const idx = (info.py * 256 + info.px) * 4;
               const elev = (data[idx] * 256 + data[idx + 1] + data[idx + 2] / 256) - 32768;
-              if (isFinite(elev) && elev > -500 && elev < 9000) p.alt = elev;
+              if (isFinite(elev) && elev > -500 && elev < 9000) return elev;
             }
-          }
+            return p.alt;
+          });
 
           let minAlt = Infinity, maxAlt = -Infinity, gain = 0;
-          let refAlt = act.points[0].alt;
-          for (let i = 0; i < act.points.length; i++) {
-            const p = act.points[i];
+          let refAlt = rawAlts[0];
+          for (let i = 0; i < targetAct.points.length; i++) {
+            const prev = rawAlts[Math.max(0, i - 1)];
+            const curr = rawAlts[i];
+            const next = rawAlts[Math.min(rawAlts.length - 1, i + 1)];
+            const smoothAlt = (prev + curr * 2 + next) / 4;
+            const p = targetAct.points[i];
+            p.alt = smoothAlt;
+
             if (p.alt < minAlt) minAlt = p.alt;
             if (p.alt > maxAlt) maxAlt = p.alt;
             if (p.alt - refAlt >= 1.5) {
@@ -1691,22 +1761,28 @@
               refAlt = p.alt;
             }
             p.gainSoFar = Math.round(gain);
-            const w0 = Math.max(0, i - 4), w1 = Math.min(act.points.length - 1, i + 4);
-            const dDist = act.points[w1].dist - act.points[w0].dist;
-            p.grade = dDist > 5 ? clamp(((act.points[w1].alt - act.points[w0].alt) / dDist) * 100, -35, 35) : 0;
           }
 
-          act.minAlt = minAlt;
-          act.maxAlt = maxAlt;
-          act.elevGain = Math.round(gain);
+          for (let i = 0; i < targetAct.points.length; i++) {
+            const w0 = Math.max(0, i - 4);
+            const w1 = Math.min(targetAct.points.length - 1, i + 4);
+            const dDist = targetAct.points[w1].dist - targetAct.points[w0].dist;
+            targetAct.points[i].grade = dDist > 5
+              ? clamp(((targetAct.points[w1].alt - targetAct.points[w0].alt) / dDist) * 100, -35, 35)
+              : 0;
+          }
+
+          targetAct.minAlt = minAlt;
+          targetAct.maxAlt = maxAlt;
+          targetAct.elevGain = Math.round(gain);
           state.elevSource = 'AWS DEM 3D';
           const infoEl = $('elevSourceInfo');
-          if (infoEl) infoEl.textContent = `Elevasi: AWS DEM 3D (Gain +${act.elevGain}m)`;
+          if (infoEl) infoEl.textContent = `Elevasi: AWS DEM 3D (Gain +${targetAct.elevGain}m)`;
           elevCacheKey = '';
-          renderOnce();
-          showToast(`Elevasi DEM 3D diperbarui (Gain +${act.elevGain}m)`, 'ok');
+          requestSingleRender();
+          showToast(`Elevasi DEM 3D diperbarui (Gain +${targetAct.elevGain}m)`, 'ok');
         } catch (err) {
-          showToast('Gagal mengambil DEM 3D: ' + err.message, 'warn');
+          showToast('Gagal mengambil DEM 3D: ' + (err.message || err), 'warn');
         } finally {
           if (btn) {
             btn.disabled = false;
@@ -1716,7 +1792,7 @@
       }
 
       // =========================================================================
-      // 5. ROUTE INTERPOLATION & 2D RINGAN CANVAS MAP RENDERER
+      // 6. INTERPOLATION & 2D RINGAN CANVAS MAP RENDERER
       // =========================================================================
       function getPointAtDistance(act, targetDistMeters) {
         const pts = act.points;
@@ -1810,7 +1886,7 @@
               img.crossOrigin = 'anonymous';
               img.onload = () => {
                 touch2DTile(key, img);
-                renderOnce();
+                if (!state.isPlaying && !state.isExporting) requestSingleRender();
               };
               img.onerror = () => touch2DTile(key, 'err');
               img.src = cfg.urlFn(zoom, tx, ty);
@@ -1821,7 +1897,7 @@
           }
         }
 
-        const project = (lon, lat) => {
+        const project = (lat, lon) => {
           const p = latLonToWorld(lat, lon, zoom);
           return { x: cx + (p.x - centerW.x), y: cy + (p.y - centerW.y) };
         };
@@ -1829,23 +1905,26 @@
         const pts = act.points;
         const step = pts.length > 1800 ? Math.ceil(pts.length / 900) : 1;
 
-        // Remaining faint base route
+        // Subtle dark outline + uncompleted base route
         ctx.beginPath();
         for (let i = 0; i < pts.length; i += step) {
-          const p = project(pts[i].lon, pts[i].lat);
+          const p = project(pts[i].lat, pts[i].lon);
           if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
         }
-        ctx.strokeStyle = cfg.routeBase;
-        ctx.lineWidth = 10;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.lineWidth = 14;
+        ctx.stroke();
+        ctx.strokeStyle = cfg.routeBase;
+        ctx.lineWidth = 9;
         ctx.stroke();
 
-        // Traversed pace-colored route
+        // Completed pace-colored route
         for (let i = 0; i < cur.index; i += step) {
           const next = Math.min(cur.index, i + step);
-          const p0 = project(pts[i].lon, pts[i].lat);
-          const p1 = project(pts[next].lon, pts[next].lat);
+          const p0 = project(pts[i].lat, pts[i].lon);
+          const p1 = project(pts[next].lat, pts[next].lon);
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y);
           ctx.lineTo(p1.x, p1.y);
@@ -1858,7 +1937,7 @@
       }
 
       // =========================================================================
-      // 6. LAZY 3D TERRAIN ENGINE (MAPLIBRE GL JS + AWS TERRARIUM)
+      // 7. LAZY 3D TERRAIN ENGINE (MAPLIBRE GL JS + AWS TERRARIUM)
       // =========================================================================
       function loadMapLibreScript() {
         return new Promise((resolve, reject) => {
@@ -1912,8 +1991,10 @@
         };
       }
 
+      // Strictly increasing line-gradient stops (zero setData() per frame!)
       function buildPaceLineGradient(act, progress) {
-        const p = clamp(progress, 0.0001, 1);
+        if (progress <= 0.002) return 'rgba(0,0,0,0)';
+        const p = clamp(progress, 0.002, 1);
         const pts = act.points;
         const totalDist = Math.max(1, act.totalDist);
         const expr = ['interpolate', ['linear'], ['line-progress']];
@@ -1934,11 +2015,11 @@
           lastStop = stop;
         }
 
-        if (lastStop < 0.9999 && p < 0.9999) {
-          const cut = Math.min(1, Number((lastStop + 0.0005).toFixed(5)));
+        if (lastStop < 0.998 && p < 0.998) {
+          const cut = Math.min(0.9999, Number((lastStop + 0.0005).toFixed(5)));
           if (cut > lastStop) {
             expr.push(cut, 'rgba(0,0,0,0)');
-            if (cut < 1) expr.push(1, 'rgba(0,0,0,0)');
+            expr.push(1, 'rgba(0,0,0,0)');
           }
         }
         return expr;
@@ -1964,11 +2045,11 @@
             pitch: state.cameraPitch,
             bearing: 0,
             preserveDrawingBuffer: true,
-            antialias: false,
-            pixelRatio: 1,
+            antialias: !isMobile,
+            pixelRatio: isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
             fadeDuration: 0,
             trackResize: false,
-            maxTileCacheSize: isMobileDevice ? 10 : 32,
+            maxTileCacheSize: isMobile ? 10 : 32,
             attributionControl: false
           });
 
@@ -1977,25 +2058,25 @@
               state.mapReady = true;
               map.setTerrain({ source: 'terrainDem', exaggeration: state.terrainExaggeration });
               sync3DRouteFull();
-              lastGeoJsonIdx = -1;
+              lastGradientBucket = -1;
               update3DCamera(0.016, true);
               resolve();
             });
           });
 
           map.on('idle', () => {
-            if (!state.isPlaying && !state.isExporting && state.mapMode === '3d') renderOnce();
+            if (!state.isPlaying && !state.isExporting && state.mapMode === '3d') requestSingleRender();
           });
 
           state.mapLibreLoading = false;
           showToast('3D Terrain siap!', 'ok');
-          renderOnce();
+          requestSingleRender();
           return true;
         } catch (err) {
           state.mapLibreLoading = false;
           state.mapMode = '2d';
           updateMapModeUI();
-          showToast('Gagal memuat 3D Terrain, tetap di mode 2D Ringan.', 'warn');
+          showToast('Gagal memuat 3D Terrain, kembali ke 2D Ringan.', 'warn');
           return false;
         }
       }
@@ -2009,6 +2090,7 @@
         const coords = [];
         for (let i = 0; i < pts.length; i += step) coords.push([pts[i].lon, pts[i].lat]);
         src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords } });
+        lastGradientBucket = -1;
       }
 
       function update3DCamera(dt, instant) {
@@ -2016,19 +2098,18 @@
         const act = state.activity;
         const cur = getInterpolatedState(act, state.currentTime);
 
-        // ZERO setData() per frame: update progressive pace line purely via GPU line-gradient
         const progBucket = Math.round((cur.dist / Math.max(1, act.totalDist)) * 400);
-        if (progBucket !== lastGeoJsonIdx || instant) {
-          lastGeoJsonIdx = progBucket;
+        if (progBucket !== lastGradientBucket || instant) {
+          lastGradientBucket = progBucket;
           try {
             if (map.getLayer('route-prog-line')) {
-              const progress = clamp(cur.dist / Math.max(1, act.totalDist), 0.0001, 1);
+              const progress = clamp(cur.dist / Math.max(1, act.totalDist), 0, 1);
               map.setPaintProperty('route-prog-line', 'line-gradient', buildPaceLineGradient(act, progress));
             }
           } catch (_) {}
         }
 
-        // Look-ahead tangent (320m ahead) for smooth drone turns
+        // Look-ahead tangent (320m ahead) for smooth cinematic drone turns
         const lookPt = getPointAtDistance(act, Math.min(act.totalDist, cur.dist + 320));
         let targetLon = cur.lon;
         let targetLat = cur.lat;
@@ -2060,7 +2141,7 @@
           state.camZoom += (targetZoom - state.camZoom) * posAlpha;
 
           const diff = shortestAngleDiffDeg(state.camBearing, targetBearing);
-          const maxStep = 22 * dt; // max ~22 deg/sec for silky cinematic turns
+          const maxStep = 22 * dt; // max angular velocity cap (~22 deg/s)
           state.camBearing = (state.camBearing + clamp(diff * (1 - Math.exp(-dt * 1.8)), -maxStep, maxStep) + 360) % 360;
         }
 
@@ -2073,9 +2154,986 @@
       }
 
       // =========================================================================
-      // 9. HD VIDEO EXPORTER (ANTI-OOM WEBCODECS MP4 + MEDIARECORDER FALLBACK)
+      // 8. HUD RENDERER (VIRTUAL 1080x1920 + OFFSCREEN ELEVATION CACHE)
       // =========================================================================
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      function ensureElevationCache(act, chartW, chartH) {
+        const key = `${act.points.length}_${act.minAlt.toFixed(1)}_${act.maxAlt.toFixed(1)}_${chartW}_${chartH}`;
+        if (elevCacheKey === key) return;
+        elevCacheKey = key;
+
+        elevCacheCanvas.width = chartW;
+        elevCacheCanvas.height = chartH;
+        const ec = elevCacheCtx;
+        ec.clearRect(0, 0, chartW, chartH);
+
+        const padL = 56, padR = 14, padT = 14, padB = 26;
+        const plotW = chartW - padL - padR;
+        const plotH = chartH - padT - padB;
+        const altSpan = Math.max(5, act.maxAlt - act.minAlt);
+
+        // Horizontal gridlines & Y labels
+        ec.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ec.lineWidth = 1;
+        ec.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ec.fillStyle = '#94a3b8';
+        ec.textAlign = 'right';
+        ec.textBaseline = 'middle';
+
+        for (let g = 0; g <= 2; g++) {
+          const gy = padT + (plotH * g) / 2;
+          const val = Math.round(act.maxAlt - (altSpan * g) / 2);
+          ec.beginPath();
+          ec.moveTo(padL, gy);
+          ec.lineTo(padL + plotW, gy);
+          ec.stroke();
+          ec.fillText(`${val}m`, padL - 8, gy);
+        }
+
+        // X-axis distance labels
+        ec.textAlign = 'center';
+        ec.textBaseline = 'top';
+        const totalKm = act.totalDist / 1000;
+        for (let x = 0; x <= 4; x++) {
+          const gx = padL + (plotW * x) / 4;
+          const kmVal = ((totalKm * x) / 4).toFixed(1);
+          ec.fillText(`${kmVal} km`, gx, padT + plotH + 6);
+        }
+
+        // Dim static elevation silhouette
+        const pts = act.points;
+        const step = Math.max(1, Math.floor(pts.length / 260));
+        ec.beginPath();
+        ec.moveTo(padL, padT + plotH);
+        for (let i = 0; i < pts.length; i += step) {
+          const px = padL + (pts[i].dist / act.totalDist) * plotW;
+          const py = padT + plotH - ((pts[i].alt - act.minAlt) / altSpan) * plotH;
+          ec.lineTo(px, py);
+        }
+        const lastP = pts[pts.length - 1];
+        ec.lineTo(padL + plotW, padT + plotH - ((lastP.alt - act.minAlt) / altSpan) * plotH);
+        ec.lineTo(padL + plotW, padT + plotH);
+        ec.closePath();
+        ec.fillStyle = 'rgba(148, 163, 184, 0.16)';
+        ec.fill();
+
+        ec.beginPath();
+        for (let i = 0; i < pts.length; i += step) {
+          const px = padL + (pts[i].dist / act.totalDist) * plotW;
+          const py = padT + plotH - ((pts[i].alt - act.minAlt) / altSpan) * plotH;
+          if (i === 0) ec.moveTo(px, py); else ec.lineTo(px, py);
+        }
+        ec.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ec.lineWidth = 2;
+        ec.stroke();
+      }
+
+      // Mathematically exact forward screen-space arrow (NEVER backwards, NO ctx.rotate)
+      function drawRunnerAndArrow(act, cur, project, dt) {
+        const p0 = project(cur.lat, cur.lon);
+        if (!p0 || !isFinite(p0.x) || !isFinite(p0.y)) return;
+
+        const pts = act.points;
+        let dx = 0, dy = 0, found = false;
+
+        // Scan forward from cur.index + 1 for a point >= 8m along track AND >= 10.8px away on screen (up to 80m)
+        for (let i = cur.index + 1; i < pts.length; i++) {
+          const dTrack = pts[i].dist - cur.dist;
+          if (dTrack < 8) continue;
+          const p1 = project(pts[i].lat, pts[i].lon);
+          if (p1 && isFinite(p1.x) && isFinite(p1.y)) {
+            const vx = p1.x - p0.x;
+            const vy = p1.y - p0.y;
+            const screenLen = Math.hypot(vx, vy);
+            if (screenLen >= 10.8) {
+              dx = vx;
+              dy = vy;
+              found = true;
+              break;
+            }
+          }
+          if (dTrack >= 80) break;
+        }
+
+        // Fallback to last point
+        if (!found && cur.index < pts.length - 1) {
+          const last = pts[pts.length - 1];
+          const pLast = project(last.lat, last.lon);
+          if (pLast) {
+            const vx = pLast.x - p0.x;
+            const vy = pLast.y - p0.y;
+            if (Math.hypot(vx, vy) > 1.5) {
+              dx = vx;
+              dy = vy;
+              found = true;
+            }
+          }
+        }
+
+        // Final-point fallback: backward tangent reversed
+        if (!found && cur.index > 0) {
+          for (let i = cur.index - 1; i >= 0; i--) {
+            if (cur.dist - pts[i].dist < 8 && i > 0) continue;
+            const pPrev = project(pts[i].lat, pts[i].lon);
+            if (pPrev) {
+              const vx = p0.x - pPrev.x;
+              const vy = p0.y - pPrev.y;
+              if (Math.hypot(vx, vy) > 1.5) {
+                dx = vx;
+                dy = vy;
+                found = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (found) {
+          const len = Math.hypot(dx, dy);
+          const targetUx = dx / len;
+          const targetUy = dy / len;
+
+          if (state.snapArrow) {
+            state.arrowUx = targetUx;
+            state.arrowUy = targetUy;
+            state.snapArrow = false;
+          } else {
+            const alpha = clamp(1 - Math.exp(-(dt || 0.033) * 14), 0.15, 0.75);
+            const sx = state.arrowUx + (targetUx - state.arrowUx) * alpha;
+            const sy = state.arrowUy + (targetUy - state.arrowUy) * alpha;
+            const sLen = Math.hypot(sx, sy);
+            if (sLen > 0.001) {
+              state.arrowUx = sx / sLen;
+              state.arrowUy = sy / sLen;
+            } else {
+              state.arrowUx = targetUx;
+              state.arrowUy = targetUy;
+            }
+          }
+        }
+
+        const ux = state.arrowUx;
+        const uy = state.arrowUy;
+        const px = -uy;
+        const py = ux;
+
+        // Glowing orange runner marker
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p0.x, p0.y, 26, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.28)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(p0.x, p0.y, 17, 0, Math.PI * 2);
+        ctx.fillStyle = '#f97316';
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // Crisp white directional chevron drawn directly from (ux, uy) and (px, py)
+        const tipX = p0.x + ux * 11;
+        const tipY = p0.y + uy * 11;
+        const leftX = p0.x - ux * 7 + px * 8;
+        const leftY = p0.y - uy * 7 + py * 8;
+        const notchX = p0.x - ux * 3;
+        const notchY = p0.y - uy * 3;
+        const rightX = p0.x - ux * 7 - px * 8;
+        const rightY = p0.y - uy * 7 - py * 8;
+
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(leftX, leftY);
+        ctx.lineTo(notchX, notchY);
+        ctx.lineTo(rightX, rightY);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.restore();
+
+        // Floating callout pill above runner: "X:XX /km • ♥ XXX bpm"
+        const calloutText = `${formatPace(cur.pace)} /km  •  ♥ ${cur.hr} bpm`;
+        ctx.save();
+        ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const tw = ctx.measureText(calloutText).width;
+        const pillW = tw + 34;
+        const pillH = 42;
+        const pillX = clamp(p0.x - pillW / 2, 24, 1080 - pillW - 24);
+        const pillY = clamp(p0.y - 72, 250, 1180);
+
+        roundRectPath(ctx, pillX, pillY, pillW, pillH, 21);
+        ctx.fillStyle = 'rgba(11, 15, 25, 0.88)';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(calloutText, pillX + pillW / 2, pillY + pillH / 2 + 1);
+        ctx.restore();
+      }
+
+      function renderCompositeFrame(isExportFrame, dt) {
+        if (!state.activity) return;
+        const act = state.activity;
+        const cur = getInterpolatedState(act, state.currentTime);
+        const W = 1080, H = 1920;
+
+        ctx.save();
+        ctx.setTransform(hudCanvas.width / W, 0, 0, hudCanvas.height / H, 0, 0);
+
+        // 1. Background Map (2D Ringan or 3D MapLibre)
+        let project = null;
+        if (state.mapMode === '3d' && map && state.mapReady) {
+          try {
+            const mapCanvas = map.getCanvas();
+            ctx.drawImage(mapCanvas, 0, 0, W, H);
+            const sx = W / mapCanvas.clientWidth;
+            const sy = H / mapCanvas.clientHeight;
+            project = (lat, lon) => {
+              const p = map.project([lon, lat]);
+              return { x: p.x * sx, y: p.y * sy };
+            };
+          } catch (_) {
+            project = render2DMap(act, cur);
+          }
+        } else {
+          project = render2DMap(act, cur);
+        }
+
+        // 2. Start Marker ('S') & Kilometer Markers ('1', '2', ...)
+        if (project && act.points.length > 0) {
+          const sp = project(act.points[0].lat, act.points[0].lon);
+          if (sp && sp.x > -40 && sp.x < W + 40 && sp.y > -40 && sp.y < H + 40) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, 16, 0, Math.PI * 2);
+            ctx.fillStyle = '#10b981';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('S', sp.x, sp.y + 1);
+            ctx.restore();
+          }
+
+          for (let i = 0; i < act.kmMarkers.length; i++) {
+            const m = act.kmMarkers[i];
+            if (m.t > cur.t) break;
+            const mp = project(m.lat, m.lon);
+            if (!mp || mp.x < -30 || mp.x > W + 30 || mp.y < -30 || mp.y > H + 30) continue;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(mp.x, mp.y, 15, 0, Math.PI * 2);
+            ctx.fillStyle = '#f97316';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(m.km), mp.x, mp.y + 1);
+            ctx.restore();
+          }
+
+          // 3. Runner Marker + Forward Arrow + Floating Callout
+          drawRunnerAndArrow(act, cur, project, dt);
+        }
+
+        // Subtle top & bottom gradient scrims for readability
+        const topGrad = ctx.createLinearGradient(0, 0, 0, 320);
+        topGrad.addColorStop(0, 'rgba(9, 13, 22, 0.72)');
+        topGrad.addColorStop(1, 'rgba(9, 13, 22, 0)');
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, W, 320);
+
+        const botGrad = ctx.createLinearGradient(0, H - 720, 0, H);
+        botGrad.addColorStop(0, 'rgba(9, 13, 22, 0)');
+        botGrad.addColorStop(0.35, 'rgba(9, 13, 22, 0.78)');
+        botGrad.addColorStop(1, 'rgba(9, 13, 22, 0.94)');
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(0, H - 720, W, 720);
+
+        // Safe Zone Layout Offsets
+        const padX = state.safeZoneLayout ? 48 : 34;
+        const cardW = W - padX * 2;
+        const topY = state.safeZoneLayout ? 132 : 54;
+
+        // 4. TOP HEADER CARD
+        const headerH = 114;
+        roundRectPath(ctx, padX, topY, cardW, headerH, 24);
+        ctx.fillStyle = 'rgba(19, 26, 42, 0.86)';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.stroke();
+
+        // Orange runner icon box
+        roundRectPath(ctx, padX + 18, topY + 18, 78, 78, 18);
+        ctx.fillStyle = '#f97316';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 40px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⚡', padX + 57, topY + 59);
+
+        // Title & Subtitle
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const titleTxt = (state.title || 'Aktivitas Lari').slice(0, 26);
+        ctx.fillText(titleTxt, padX + 114, topY + 52);
+
+        const dateStr = act.startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const speedDisp = Math.round(state.speedMultiplier);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`${dateStr}  •  ${act.sport}  •  ${speedDisp}x SPEED`, padX + 114, topY + 86);
+
+        // Right Elapsed Time
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(formatClock(cur.t), padX + cardW - 22, topY + 54);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`dari ${formatClock(act.totalTime)}`, padX + cardW - 22, topY + 86);
+
+        // 5. TOP SECONDARY PILLS
+        const pillY = topY + headerH + 14;
+        const leftPillW = 350;
+        roundRectPath(ctx, padX, pillY, leftPillW, 38, 19);
+        ctx.fillStyle = 'rgba(19, 26, 42, 0.84)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('PACE (KM): FAST', padX + 16, pillY + 19);
+
+        const barX = padX + 160;
+        const barW = 114;
+        const pGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+        pGrad.addColorStop(0, '#22c55e');
+        pGrad.addColorStop(0.35, '#eab308');
+        pGrad.addColorStop(0.7, '#f97316');
+        pGrad.addColorStop(1, '#ef4444');
+        roundRectPath(ctx, barX, pillY + 14, barW, 10, 5);
+        ctx.fillStyle = pGrad;
+        ctx.fill();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('SLOW', barX + barW + 10, pillY + 19);
+
+        // Right Pill: KM X • X.XX km
+        const curKmIdx = Math.max(1, Math.floor(cur.dist / 1000) + 1);
+        const rightPillTxt = `KM ${curKmIdx}  •  ${(cur.dist / 1000).toFixed(2)} km`;
+        ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const rpW = ctx.measureText(rightPillTxt).width + 32;
+        roundRectPath(ctx, padX + cardW - rpW, pillY, rpW, 38, 19);
+        ctx.fillStyle = 'rgba(19, 26, 42, 0.84)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.fillText(rightPillTxt, padX + cardW - rpW / 2, pillY + 19);
+
+        // 6. BOTTOM TELEMETRY GLASS CARD
+        const botCardH = 515;
+        const botY = state.safeZoneLayout ? (H - botCardH - 255) : (H - botCardH - 56);
+        const progressRatio = clamp(cur.dist / Math.max(1, act.totalDist), 0, 1);
+
+        roundRectPath(ctx, padX, botY, cardW, botCardH, 28);
+        ctx.fillStyle = 'rgba(15, 22, 36, 0.88)';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.stroke();
+
+        // Orange top progress bar inside glass card
+        ctx.save();
+        roundRectPath(ctx, padX, botY, cardW, botCardH, 28);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.fillRect(padX, botY, cardW, 7);
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(padX, botY, cardW * progressRatio, 7);
+        ctx.restore();
+
+        // Row 1: DISTANCE | CURRENT PACE
+        const r1Y = botY + 26;
+        const colHalfW = (cardW - 44) / 2;
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('DISTANCE', padX + 24, r1Y + 20);
+
+        // Orange % pill
+        const pctLabel = `${Math.round(progressRatio * 100)}%`;
+        roundRectPath(ctx, padX + colHalfW - 58, r1Y + 2, 62, 26, 8);
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.2)';
+        ctx.fill();
+        ctx.fillStyle = '#fb923c';
+        ctx.font = '800 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(pctLabel, padX + colHalfW - 27, r1Y + 20);
+
+        drawMetricValue(
+          ctx,
+          (cur.dist / 1000).toFixed(2),
+          'km',
+          padX + 24,
+          r1Y + 76,
+          '800 54px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '#f97316',
+          '#cbd5e1'
+        );
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`dari ${(act.totalDist / 1000).toFixed(2)} km`, padX + 24, r1Y + 108);
+
+        // Vertical divider
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padX + cardW / 2, r1Y + 8);
+        ctx.lineTo(padX + cardW / 2, r1Y + 112);
+        ctx.stroke();
+
+        // Current Pace
+        const paceX = padX + cardW / 2 + 24;
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('CURRENT PACE', paceX, r1Y + 20);
+
+        drawMetricValue(
+          ctx,
+          formatPace(cur.pace),
+          '/km',
+          paceX,
+          r1Y + 76,
+          '800 54px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '#ffffff',
+          '#cbd5e1'
+        );
+
+        const kmh = (cur.speed * 3.6).toFixed(1);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`${kmh} km/h  •  Avg ${formatPace(act.avgPace)} /km`, paceX, r1Y + 108);
+
+        // Horizontal divider
+        const r2Y = r1Y + 128;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(padX + 22, r2Y);
+        ctx.lineTo(padX + cardW - 22, r2Y);
+        ctx.stroke();
+
+        // Row 2: HEART RATE | ELEVATION | CALORIES
+        const col3W = (cardW - 48) / 3;
+        const c1X = padX + 24;
+        const c2X = padX + 24 + col3W + 10;
+        const c3X = padX + 24 + col3W * 2 + 18;
+
+        // Col 1: Heart Rate
+        const zone = getHRZone(cur.hr, act.maxHr);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('HEART RATE', c1X, r2Y + 30);
+
+        roundRectPath(ctx, c1X + col3W - 56, r2Y + 13, 42, 24, 7);
+        ctx.fillStyle = zone.color;
+        ctx.fill();
+        ctx.fillStyle = '#090d16';
+        ctx.font = '800 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(zone.label, c1X + col3W - 35, r2Y + 30);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#f43f5e';
+        ctx.font = '800 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('♥', c1X, r2Y + 76);
+
+        drawMetricValue(
+          ctx,
+          String(cur.hr),
+          'bpm',
+          c1X + 32,
+          r2Y + 76,
+          '800 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '700 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '#ffffff',
+          '#94a3b8'
+        );
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`Avg ${act.avgHr} • Max ${act.maxHr}`, c1X, r2Y + 106);
+
+        // Col 2: Elevation
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('ELEVATION', c2X, r2Y + 30);
+
+        const gradeStr = `${cur.grade >= 0 ? '+' : ''}${cur.grade.toFixed(1)}%`;
+        ctx.fillStyle = cur.grade > 2 ? '#f97316' : cur.grade < -2 ? '#38bdf8' : '#94a3b8';
+        ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(gradeStr, c2X + col3W - 14, r2Y + 30);
+
+        drawMetricValue(
+          ctx,
+          String(Math.round(cur.alt)),
+          'm',
+          c2X,
+          r2Y + 76,
+          '800 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '700 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '#ffffff',
+          '#94a3b8'
+        );
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#10b981';
+        ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`Gain +${cur.gainSoFar}m`, c2X, r2Y + 106);
+
+        // Col 3: Calories
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('CALORIES', c3X, r2Y + 30);
+
+        drawMetricValue(
+          ctx,
+          String(cur.cal),
+          'kcal',
+          c3X,
+          r2Y + 76,
+          '800 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '700 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          '#fb923c',
+          '#94a3b8'
+        );
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`Total ${act.totalCal} kcal`, c3X, r2Y + 106);
+
+        // Row 3: LIVE ELEVATION PROFILE
+        const r3Y = r2Y + 124;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(padX + 22, r3Y);
+        ctx.lineTo(padX + cardW - 22, r3Y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fb923c';
+        ctx.font = '800 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('LIVE ELEVATION PROFILE', padX + 24, r3Y + 28);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(
+          `Min ${Math.round(act.minAlt)}m • Max ${Math.round(act.maxAlt)}m • Gain +${act.elevGain}m`,
+          padX + cardW - 24,
+          r3Y + 28
+        );
+
+        const chartX = padX + 18;
+        const chartY = r3Y + 40;
+        const chartW = cardW - 36;
+        const chartH = 180;
+        ensureElevationCache(act, chartW, chartH);
+        ctx.drawImage(elevCacheCanvas, chartX, chartY);
+
+        // Live orange fill up to current distance
+        const padL = 56, padR = 14, padT = 14, padB = 26;
+        const plotW = chartW - padL - padR;
+        const plotH = chartH - padT - padB;
+        const altSpan = Math.max(5, act.maxAlt - act.minAlt);
+        const curX = chartX + padL + progressRatio * plotW;
+        const curY = chartY + padT + plotH - ((cur.alt - act.minAlt) / altSpan) * plotH;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(chartX + padL, chartY + padT, Math.max(1, curX - (chartX + padL)), plotH);
+        ctx.clip();
+
+        const pts = act.points;
+        const step = Math.max(1, Math.floor(pts.length / 240));
+        ctx.beginPath();
+        ctx.moveTo(chartX + padL, chartY + padT + plotH);
+        for (let i = 0; i <= cur.index; i += step) {
+          const px = chartX + padL + (pts[i].dist / act.totalDist) * plotW;
+          const py = chartY + padT + plotH - ((pts[i].alt - act.minAlt) / altSpan) * plotH;
+          ctx.lineTo(px, py);
+        }
+        ctx.lineTo(curX, curY);
+        ctx.lineTo(curX, chartY + padT + plotH);
+        ctx.closePath();
+
+        const fillGrad = ctx.createLinearGradient(0, chartY + padT, 0, chartY + padT + plotH);
+        fillGrad.addColorStop(0, 'rgba(249, 115, 22, 0.55)');
+        fillGrad.addColorStop(1, 'rgba(249, 115, 22, 0.05)');
+        ctx.fillStyle = fillGrad;
+        ctx.fill();
+
+        ctx.beginPath();
+        for (let i = 0; i <= cur.index; i += step) {
+          const px = chartX + padL + (pts[i].dist / act.totalDist) * plotW;
+          const py = chartY + padT + plotH - ((pts[i].alt - act.minAlt) / altSpan) * plotH;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.lineTo(curX, curY);
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // Vertical cursor line + dot + floating elevation pill
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(curX, chartY + padT);
+        ctx.lineTo(curX, chartY + padT + plotH);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(curX, curY, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#f97316';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        const eleBadge = `${Math.round(cur.alt)} m`;
+        ctx.font = '800 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const ebW = ctx.measureText(eleBadge).width + 20;
+        const ebX = clamp(curX + 12, chartX + padL + 4, chartX + chartW - ebW - 6);
+        const ebY = clamp(curY - 14, chartY + padT + 2, chartY + padT + plotH - 30);
+        roundRectPath(ctx, ebX, ebY, ebW, 28, 8);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(eleBadge, ebX + ebW / 2, ebY + 14);
+        ctx.restore();
+
+        // 7. SAFE ZONE GUIDE OVERLAY (Preview ONLY, NEVER in exported video)
+        if (!isExportFrame && state.showSafeZoneGuide) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([14, 10]);
+          ctx.strokeRect(42, 125, W - 84, H - 375);
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.12)';
+          ctx.fillRect(W - 150, H - 720, 150, 480); // TikTok/Reels right action buttons
+          ctx.fillRect(0, H - 245, W, 245);        // Bottom caption area
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function requestSingleRender() {
+        if (renderPending || state.isExporting) return;
+        renderPending = true;
+        requestAnimationFrame(() => {
+          renderPending = false;
+          try {
+            renderCompositeFrame(false, 0.033);
+          } catch (err) {
+            console.error('Render error:', err);
+          }
+        });
+      }
+
+      // =========================================================================
+      // 9. PLAYBACK ENGINE, IDLE SLEEP & RESOLUTION MANAGEMENT
+      // =========================================================================
+      function updateEngineStatusPill() {
+        const pill = $('engineStatusPill');
+        if (!pill) return;
+        if (state.isExporting) {
+          pill.className = 'pill pill-export';
+          pill.innerHTML = '<span class="dot"></span> Exporting';
+        } else if (state.isPlaying) {
+          pill.className = 'pill pill-active';
+          pill.innerHTML = '<span class="dot"></span> Playing';
+        } else {
+          pill.className = 'pill pill-idle';
+          pill.innerHTML = '<span class="dot"></span> Idle (Hemat GPU)';
+        }
+      }
+
+      function updatePlaybackUI() {
+        if (!state.activity) return;
+        if (uiCurrentTime) uiCurrentTime.textContent = formatClock(state.currentTime);
+        if (uiTotalTime) uiTotalTime.textContent = formatClock(state.activity.totalTime);
+        if (timelineSlider) {
+          const val = Math.round((state.currentTime / Math.max(1, state.activity.totalTime)) * 1000);
+          timelineSlider.value = String(clamp(val, 0, 1000));
+        }
+      }
+
+      function setRenderDimensions(w, h) {
+        if (state.canvasWidth === w && state.canvasHeight === h && hudCanvas.width === w && hudCanvas.height === h) return;
+        state.canvasWidth = w;
+        state.canvasHeight = h;
+        hudCanvas.width = w;
+        hudCanvas.height = h;
+        const host = $('maplibreHost');
+        if (host) {
+          host.style.width = `${w}px`;
+          host.style.height = `${h}px`;
+        }
+        if (map && state.mapReady) {
+          try { map.resize(); } catch (_) {}
+        }
+      }
+
+      function applyPreviewResolution() {
+        const w = state.mobileLightMode ? 540 : 720;
+        const h = state.mobileLightMode ? 960 : 1280;
+        setRenderDimensions(w, h);
+        const desc = $('lightModeDesc');
+        if (desc) {
+          desc.textContent = state.mobileLightMode
+            ? 'Preview 540p · 30fps · Idle 0% GPU saat Pause'
+            : 'Preview 720p · 60fps · Idle 0% GPU saat Pause';
+        }
+      }
+
+      function animationLoop(ts) {
+        if (!state.isPlaying || state.isExporting || !state.activity) {
+          state.rafId = null;
+          return;
+        }
+        const minInterval = state.mobileLightMode ? 33 : 16;
+        if (ts - state.lastRenderTs < minInterval) {
+          state.rafId = requestAnimationFrame(animationLoop);
+          return;
+        }
+        const dt = clamp((ts - (state.lastFrameTs || ts)) / 1000, 0.001, 0.1);
+        state.lastFrameTs = ts;
+        state.lastRenderTs = ts;
+
+        state.currentTime += dt * state.speedMultiplier;
+        if (state.currentTime >= state.activity.totalTime) {
+          state.currentTime = state.activity.totalTime;
+          update3DCamera(dt, false);
+          updatePlaybackUI();
+          renderCompositeFrame(false, dt);
+          setPlaying(false);
+          return;
+        }
+
+        update3DCamera(dt, false);
+        updatePlaybackUI();
+        renderCompositeFrame(false, dt);
+        state.rafId = requestAnimationFrame(animationLoop);
+      }
+
+      function setPlaying(playing) {
+        state.isPlaying = Boolean(playing);
+        const btn = $('btnPlayPause');
+        if (btn) btn.textContent = state.isPlaying ? '⏸ Pause' : '▶ Play';
+        updateEngineStatusPill();
+
+        if (state.isPlaying) {
+          if (state.activity && state.currentTime >= state.activity.totalTime) {
+            state.currentTime = 0;
+            state.snapArrow = true;
+            update3DCamera(0.016, true);
+          }
+          state.lastFrameTs = performance.now();
+          state.lastRenderTs = 0;
+          if (!state.rafId) state.rafId = requestAnimationFrame(animationLoop);
+        } else if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+      }
+
+      function togglePlay() {
+        setPlaying(!state.isPlaying);
+      }
+
+      function resetPlayback() {
+        setPlaying(false);
+        state.currentTime = 0;
+        state.snapArrow = true;
+        update3DCamera(0.016, true);
+        updatePlaybackUI();
+        requestSingleRender();
+      }
+
+      function updateMapModeUI() {
+        const is3D = state.mapMode === '3d';
+        const b2 = $('btnMode2D'), b3 = $('btnMode3D'), p3 = $('panel3DControls');
+        if (b2) b2.classList.toggle('active', !is3D);
+        if (b3) b3.classList.toggle('active', is3D);
+        if (p3) p3.classList.toggle('hidden', !is3D);
+      }
+
+      async function setMapMode(mode) {
+        state.mapMode = mode === '3d' ? '3d' : '2d';
+        state.snapArrow = true;
+        updateMapModeUI();
+        if (state.mapMode === '3d') {
+          const ok = await ensureMapLibre3D();
+          if (ok) {
+            update3DCamera(0.016, true);
+            requestSingleRender();
+          }
+        } else {
+          requestSingleRender();
+        }
+      }
+
+      function setMapStyle(styleKey) {
+        if (!BASEMAPS[styleKey]) return;
+        state.mapStyle = styleKey;
+        document.querySelectorAll('#mapStyleBtnGroup .btn-chip').forEach((b) => {
+          b.classList.toggle('active', b.dataset.style === styleKey);
+        });
+        if (map && state.mapReady) {
+          state.mapReady = false;
+          map.setStyle(buildMapLibreStyle(state.mapStyle));
+          map.once('style.load', () => {
+            state.mapReady = true;
+            map.setTerrain({ source: 'terrainDem', exaggeration: state.terrainExaggeration });
+            sync3DRouteFull();
+            update3DCamera(0.016, true);
+            requestSingleRender();
+          });
+        }
+        requestSingleRender();
+      }
+
+      function setCameraMode(camMode) {
+        state.cameraMode = camMode;
+        document.querySelectorAll('#cameraModeBtnGroup .btn-chip').forEach((b) => {
+          b.classList.toggle('active', b.dataset.cam === camMode);
+        });
+        update3DCamera(0.016, true);
+        requestSingleRender();
+      }
+
+      function applyAutoFitDuration(sec) {
+        state.targetVideoSec = sec;
+        if (state.activity) {
+          state.speedMultiplier = clamp(state.activity.totalTime / sec, 1, 500);
+        }
+        document.querySelectorAll('#durationBtnGroup .btn-chip').forEach((b) => {
+          b.classList.toggle('active', parseInt(b.dataset.dur, 10) === sec);
+        });
+        document.querySelectorAll('#speedBtnGroup .btn-chip').forEach((b) => b.classList.remove('active'));
+        requestSingleRender();
+      }
+
+      function loadActivity(act, title, autoDemIfFlat) {
+        setPlaying(false);
+        state.activity = act;
+        state.currentTime = 0;
+        state.title = title;
+        state.elevSource = act.sourceType;
+        state.snapArrow = true;
+        elevCacheKey = '';
+
+        const titleInput = $('inputTitle');
+        if (titleInput) titleInput.value = title;
+        const elevInfo = $('elevSourceInfo');
+        if (elevInfo) elevInfo.textContent = `Elevasi: ${act.sourceType} (Gain +${act.elevGain}m)`;
+
+        applyAutoFitDuration(state.targetVideoSec);
+        sync3DRouteFull();
+        update3DCamera(0.016, true);
+        updatePlaybackUI();
+        requestSingleRender();
+
+        if (autoDemIfFlat && (act.maxAlt - act.minAlt) < 2 && act.totalDist > 200) {
+          showToast('Data elevasi datar/kosong, mengambil DEM 3D otomatis...', 'info');
+          fetchDemElevation(act);
+        }
+      }
+
+      async function handleFileSelect(file) {
+        if (!file) return;
+        const name = file.name.toLowerCase();
+        try {
+          let act;
+          if (name.endsWith('.fit')) {
+            act = parseFIT(await file.arrayBuffer());
+          } else if (name.endsWith('.gpx')) {
+            act = parseGPX(await file.text());
+          } else if (name.endsWith('.tcx')) {
+            act = parseTCX(await file.text());
+          } else {
+            const buf = await file.arrayBuffer();
+            const dv = new DataView(buf);
+            if (buf.byteLength >= 12 && String.fromCharCode(dv.getUint8(8), dv.getUint8(9), dv.getUint8(10), dv.getUint8(11)) === '.FIT') {
+              act = parseFIT(buf);
+            } else {
+              const txt = new TextDecoder().decode(buf);
+              if (txt.includes('<gpx')) act = parseGPX(txt);
+              else if (txt.includes('<TrainingCenterDatabase')) act = parseTCX(txt);
+              else throw new Error('Format tidak dikenali. Pilih file .FIT, .GPX, atau .TCX.');
+            }
+          }
+          const cleanTitle = cleanActivityFilename(file.name, act.startDate, act.sport);
+          loadActivity(act, cleanTitle, true);
+          showToast(`Berhasil memuat ${file.name} (${(act.totalDist / 1000).toFixed(2)} km)`, 'ok');
+        } catch (err) {
+          showToast(err.message || 'Gagal membaca file.', 'err');
+        }
+      }
+
+      // =========================================================================
+      // 10. ANTI-OOM HD VIDEO EXPORTER (WEBCODECS MP4 + MEDIARECORDER FALLBACK)
+      // =========================================================================
+      function loadMp4Muxer() {
+        return new Promise((resolve, reject) => {
+          if (window.Mp4Muxer && window.Mp4Muxer.Muxer) return resolve(window.Mp4Muxer);
+          const script = document.createElement('script');
+          script.src = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js';
+          script.onload = () => {
+            if (window.Mp4Muxer && window.Mp4Muxer.Muxer) resolve(window.Mp4Muxer);
+            else reject(new Error('Mp4Muxer tidak tersedia.'));
+          };
+          script.onerror = () => reject(new Error('Gagal memuat mp4-muxer.'));
+          document.head.appendChild(script);
+        });
+      }
 
       function waitForMap3DRender(timeoutMs) {
         if (state.mapMode !== '3d' || !map || !state.mapReady) return Promise.resolve();
@@ -2097,30 +3155,26 @@
         const badge = $('encoderBadge');
         if (!badge) return;
         if (typeof window.VideoEncoder !== 'undefined') {
-          const profiles = ['avc1.420028', 'avc1.4d0028', 'avc1.640028', 'avc1.42E01E'];
-          const hwModes = ['prefer-hardware', 'no-preference'];
+          const profiles = ['avc1.42E01F', 'avc1.42001f', 'avc1.420028', 'avc1.4d0028'];
           for (const codec of profiles) {
-            for (const hardwareAcceleration of hwModes) {
-              try {
-                const res = await window.VideoEncoder.isConfigSupported({
-                  codec,
-                  width: 720,
-                  height: 1280,
-                  bitrate: 3_200_000,
-                  framerate: 30,
-                  latencyMode: 'realtime',
-                  hardwareAcceleration
-                });
-                if (res && res.supported) {
-                  state.webcodecsH264Profile = { codec, hardwareAcceleration };
-                  badge.innerHTML = `<span class="dot" style="color:#10b981"></span> MP4 H.264 Siap`;
-                  return;
-                }
-              } catch (_) {}
-            }
+            try {
+              const res = await window.VideoEncoder.isConfigSupported({
+                codec,
+                width: 720,
+                height: 1280,
+                bitrate: 3_200_000,
+                framerate: 30,
+                latencyMode: 'realtime'
+              });
+              if (res && res.supported) {
+                state.webcodecsH264Profile = codec;
+                badge.innerHTML = '<span class="dot" style="color:#10b981"></span> MP4 H.264 Siap';
+                return;
+              }
+            } catch (_) {}
           }
         }
-        badge.innerHTML = `<span class="dot" style="color:#f59e0b"></span> MediaRecorder`;
+        badge.innerHTML = '<span class="dot" style="color:#f59e0b"></span> WebM Siap';
       }
 
       function triggerDownload(blob, ext) {
@@ -2132,7 +3186,26 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        setTimeout(() => URL.revokeObjectURL(url), 6000);
+      }
+
+      function cancelExport() {
+        state.cancelExportFlag = true;
+      }
+
+      function finishExportUI() {
+        state.isExporting = false;
+        state.cancelExportFlag = false;
+        const btn = $('btnExportMP4');
+        const progBox = $('exportProgressBox');
+        const recPill = $('recordingPill');
+        if (btn) btn.disabled = false;
+        if (progBox) progBox.classList.remove('show');
+        if (recPill) recPill.classList.remove('show');
+        applyPreviewResolution();
+        updateEngineStatusPill();
+        update3DCamera(0.016, true);
+        requestSingleRender();
       }
 
       async function startExport() {
@@ -2171,14 +3244,14 @@
         await waitForMap3DRender(120);
         renderCompositeFrame(true, 1 / fps);
 
-        // Path A: Anti-OOM WebCodecs H.264 + lazy-imported mp4-muxer
+        // Path A: Anti-OOM WebCodecs H.264 + mp4-muxer
         if (state.webcodecsH264Profile) {
           let encoder = null;
           let target = null;
           let muxer = null;
           try {
             if (statusTxt) statusTxt.textContent = 'Memuat MP4 Muxer...';
-            const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs');
+            const { Muxer, ArrayBufferTarget } = await loadMp4Muxer();
             target = new ArrayBufferTarget();
             muxer = new Muxer({
               target,
@@ -2191,18 +3264,17 @@
               output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
               error: (e) => {
                 encoderErr = e;
-                console.error('Encoder error:', e);
+                console.error('VideoEncoder error:', e);
               }
             });
 
             encoder.configure({
-              codec: state.webcodecsH264Profile.codec,
+              codec: state.webcodecsH264Profile,
               width: expW,
               height: expH,
               bitrate,
               framerate: fps,
               latencyMode: 'realtime',
-              hardwareAcceleration: state.webcodecsH264Profile.hardwareAcceleration,
               avc: { format: 'avc' }
             });
 
@@ -2212,7 +3284,7 @@
             for (let f = 0; f < totalFrames; f++) {
               if (state.cancelExportFlag || encoderErr) break;
 
-              // Strict backpressure: never let raw frames pile up in Android RAM
+              // Strict backpressure: prevent Android RAM OOM
               while (encoder.encodeQueueSize >= 2 && !state.cancelExportFlag && !encoderErr) {
                 await sleep(10);
               }
@@ -2223,17 +3295,17 @@
               if (state.mapMode === '3d') await waitForMap3DRender(120);
               renderCompositeFrame(true, 1 / fps);
 
-              const vf = new window.VideoFrame(exportCanvas, { timestamp: f * frameDurUs, duration: frameDurUs });
+              const vf = new window.VideoFrame(hudCanvas, { timestamp: f * frameDurUs, duration: frameDurUs });
               try {
                 encoder.encode(vf, { keyFrame: f % 90 === 0 });
               } finally {
                 vf.close();
               }
 
-              // Periodic hardware flush every 90 frames (3s) to release Android GraphicBuffers
+              // Periodic flush every 90 frames (3s) so Chrome Android GC & MediaCodec buffers stay clean
               if (f > 0 && f % 90 === 0) {
                 await encoder.flush();
-                await sleep(40);
+                await sleep(30);
               } else if (f % 15 === 0) {
                 await sleep(4);
               }
@@ -2252,138 +3324,24 @@
               if (statusTxt) statusTxt.textContent = 'Menyimpan file MP4...';
               await encoder.flush();
               muxer.finalize();
-              const outBlob = new Blob([target.buffer], { type: 'video/mp4' });
-              triggerDownload(outBlob, 'mp4');
+              triggerDownload(new Blob([target.buffer], { type: 'video/mp4' }), 'mp4');
               showToast('Video MP4 HD berhasil diunduh!', 'ok');
             } else {
               showToast('Ekspor video dibatalkan.', 'warn');
             }
             return finishExportUI();
           } catch (err) {
-            console.warn('WebCodecs fallback to MediaRecorder:', err);
+            console.warn('WebCodecs gagal, beralih ke MediaRecorder:', err);
           } finally {
             try { if (encoder && encoder.state !== 'closed') encoder.close(); } catch (_) {}
             target = null;
             muxer = null;
           }
         }
-        badge.innerHTML = `<span class="dot" style="color:#f59e0b"></span> MediaRecorder`;
-      }
-
-      function triggerDownload(blob, ext) {
-        const url = URL.createObjectURL(blob);
-        const safe = (state.title || 'fit_replay').replace(/[^a-z0-9\-_]+/gi, '_').toLowerCase();
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${safe}_${state.exportResolution}.${ext}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      }
-
-      async function startExport() {
-        if (!state.activity || state.isExporting) return;
-        state.isExporting = true;
-        state.cancelExportFlag = false;
-        setPlaying(false);
-        updateEngineStatusPill();
-
-        const btn = $('btnExportMP4');
-        const progBox = $('exportProgressBox');
-        const recPill = $('recordingPill');
-        const statusTxt = $('exportStatusText');
-        const pctTxt = $('exportPercentText');
-        const progBar = $('exportProgressBar');
-        const metaTxt = $('exportMetaText');
-
-        if (btn) btn.disabled = true;
-        if (progBox) progBox.classList.add('show');
-        if (recPill) recPill.classList.add('show');
-
-        const is720 = state.exportResolution === '720p';
-        const expW = is720 ? 720 : 1080;
-        const expH = is720 ? 1280 : 1920;
-        const fps = 30;
-        const bitrate = is720 ? 5_500_000 : 9_500_000;
-        setRenderDimensions(expW, expH);
-
-        const durationSec = clamp(state.activity.totalTime / state.speedMultiplier, 5, 90);
-        const totalFrames = Math.ceil(durationSec * fps);
-
-        state.currentTime = 0;
-        state.orbitAngle = -20;
-        state.snapArrow = true;
-        update3DCamera(1 / fps, true);
-        renderCompositeFrame(true, 1 / fps);
-
-        // Path A: WebCodecs H.264 + lazy-imported mp4-muxer
-        if (state.webcodecsH264Profile) {
-          try {
-            if (statusTxt) statusTxt.textContent = 'Memuat MP4 Muxer...';
-            const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs');
-            const target = new ArrayBufferTarget();
-            const muxer = new Muxer({
-              target,
-              video: { codec: 'avc', width: expW, height: expH },
-              fastStart: 'in-memory'
-            });
-
-            const encoder = new window.VideoEncoder({
-              output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-              error: (e) => console.error('Encoder error:', e)
-            });
-
-            encoder.configure({
-              codec: state.webcodecsH264Profile,
-              width: expW,
-              height: expH,
-              bitrate,
-              framerate: fps,
-              avc: { format: 'avc' }
-            });
-
-            const frameDurUs = Math.round(1_000_000 / fps);
-            if (statusTxt) statusTxt.textContent = `Merender MP4 ${state.exportResolution}...`;
-
-            for (let f = 0; f < totalFrames; f++) {
-              if (state.cancelExportFlag) break;
-              state.currentTime = (f / Math.max(1, totalFrames - 1)) * state.activity.totalTime;
-              update3DCamera(1 / fps, false);
-              renderCompositeFrame(true, 1 / fps);
-
-              const vf = new window.VideoFrame(exportCanvas, { timestamp: f * frameDurUs, duration: frameDurUs });
-              encoder.encode(vf, { keyFrame: f % (fps * 2) === 0 });
-              vf.close();
-
-              if (f % 4 === 0 || f === totalFrames - 1) {
-                const pct = Math.round(((f + 1) / totalFrames) * 100);
-                if (pctTxt) pctTxt.textContent = `${pct}%`;
-                if (progBar) progBar.style.width = `${pct}%`;
-                if (metaTxt) metaTxt.textContent = `Frame ${f + 1} / ${totalFrames}`;
-                await new Promise(r => setTimeout(r, 0));
-              }
-            }
-
-            if (!state.cancelExportFlag) {
-              if (statusTxt) statusTxt.textContent = 'Menyimpan file MP4...';
-              await encoder.flush();
-              muxer.finalize();
-              triggerDownload(new Blob([target.buffer], { type: 'video/mp4' }), 'mp4');
-              showToast('Video MP4 HD berhasil diunduh!', 'ok');
-            } else {
-              showToast('Ekspor video dibatalkan.', 'warn');
-            }
-            encoder.close();
-            return finishExportUI();
-          } catch (err) {
-            console.warn('WebCodecs fallback to MediaRecorder:', err);
-          }
-        }
 
         // Path B: MediaRecorder Fallback
         try {
-          const stream = exportCanvas.captureStream(fps);
+          const stream = hudCanvas.captureStream(fps);
           const mime = window.MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4'
             : window.MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9'
             : window.MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm';
@@ -2392,7 +3350,7 @@
           const rec = new window.MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
           rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
-          const stopped = new Promise(resolve => { rec.onstop = resolve; });
+          const stopped = new Promise((resolve) => { rec.onstop = resolve; });
           rec.start(250);
           if (statusTxt) statusTxt.textContent = `Merekam Video (${ext.toUpperCase()})...`;
 
@@ -2400,12 +3358,14 @@
             if (state.cancelExportFlag) break;
             state.currentTime = (f / Math.max(1, totalFrames - 1)) * state.activity.totalTime;
             update3DCamera(1 / fps, false);
+            if (state.mapMode === '3d') await waitForMap3DRender(80);
             renderCompositeFrame(true, 1 / fps);
+
             const pct = Math.round(((f + 1) / totalFrames) * 100);
             if (pctTxt) pctTxt.textContent = `${pct}%`;
             if (progBar) progBar.style.width = `${pct}%`;
             if (metaTxt) metaTxt.textContent = `Frame ${f + 1} / ${totalFrames}`;
-            await new Promise(r => setTimeout(r, 1000 / fps));
+            await sleep(1000 / fps);
           }
 
           rec.stop();
@@ -2423,109 +3383,14 @@
         }
       }
 
-      function finishExportUI() {
-        state.isExporting = false;
-        state.cancelExportFlag = false;
-        const btn = $('btnExportMP4');
-        const progBox = $('exportProgressBox');
-        const recPill = $('recordingPill');
-        if (btn) btn.disabled = false;
-        if (progBox) progBox.classList.remove('show');
-        if (recPill) recPill.classList.remove('show');
-        applyPreviewResolution();
-        update3DCamera(0.016, true);
-        renderOnce();
-      }
-
       // =========================================================================
-      // 10. ACTIVITY LOADER & UI HELPERS
-      // =========================================================================
-      function applyAutoFitDuration(sec) {
-        state.targetVideoSec = sec;
-        if (state.activity) {
-          state.speedMultiplier = clamp(state.activity.totalTime / sec, 1, 500);
-        }
-        document.querySelectorAll('#durationBtnGroup .btn-chip').forEach(b => {
-          b.classList.toggle('active', parseInt(b.dataset.dur, 10) === sec);
-        });
-        document.querySelectorAll('#speedBtnGroup .btn-chip').forEach(b => b.classList.remove('active'));
-        renderOnce();
-      }
-
-      function loadActivity(act, title, autoDemIfFlat) {
-        setPlaying(false);
-        state.activity = act;
-        state.currentTime = 0;
-        state.title = title;
-        state.elevSource = act.sourceType;
-        state.snapArrow = true;
-        elevCacheKey = '';
-
-        const titleInput = $('inputTitle');
-        if (titleInput) titleInput.value = title;
-        const elevInfo = $('elevSourceInfo');
-        if (elevInfo) elevInfo.textContent = `Elevasi: ${act.sourceType} (Gain +${act.elevGain}m)`;
-
-        applyAutoFitDuration(state.targetVideoSec);
-        sync3DRouteFull();
-        update3DCamera(0.016, true);
-        updatePlaybackUI();
-        renderOnce();
-
-        if (autoDemIfFlat && (act.maxAlt - act.minAlt) < 2) {
-          showToast('Data elevasi datar/kosong, mengambil DEM 3D otomatis...', 'info');
-          enrichElevationFromDEM(act);
-        }
-      }
-
-      async function handleFile(file) {
-        if (!file) return;
-        const name = file.name.toLowerCase();
-        try {
-          let act;
-          if (name.endsWith('.fit')) {
-            act = parseFIT(await file.arrayBuffer());
-          } else if (name.endsWith('.gpx')) {
-            act = parseGPX(await file.text());
-          } else if (name.endsWith('.tcx')) {
-            act = parseTCX(await file.text());
-          } else {
-            // Try sniffing content if Android stripped extension
-            const buf = await file.arrayBuffer();
-            const dv = new DataView(buf);
-            if (buf.byteLength >= 12 && String.fromCharCode(dv.getUint8(8), dv.getUint8(9), dv.getUint8(10), dv.getUint8(11)) === '.FIT') {
-              act = parseFIT(buf);
-            } else {
-              const txt = new TextDecoder().decode(buf);
-              if (txt.includes('<gpx')) act = parseGPX(txt);
-              else if (txt.includes('<TrainingCenterDatabase')) act = parseTCX(txt);
-              else throw new Error('Format tidak dikenali. Pilih file .FIT, .GPX, atau .TCX.');
-            }
-          }
-          const cleanTitle = cleanActivityFilename(file.name, act.startDate, act.sport);
-          loadActivity(act, cleanTitle, true);
-          showToast(`Berhasil memuat ${file.name} (${(act.totalDist / 1000).toFixed(2)} km)`, 'ok');
-        } catch (err) {
-          showToast(err.message || 'Gagal membaca file.', 'err');
-        }
-      }
-
-      function updateMapModeUI() {
-        const is3D = state.mapMode === '3d';
-        const b2 = $('btnMode2D'), b3 = $('btnMode3D'), p3 = $('panel3DControls');
-        if (b2) b2.classList.toggle('active', !is3D);
-        if (b3) b3.classList.toggle('active', is3D);
-        if (p3) p3.classList.toggle('hidden', !is3D);
-      }
-
-      // =========================================================================
-      // 11. BIND ALL UI EVENTS FIRST (BEFORE INITIAL DEMO LOAD)
+      // 11. BIND ALL UI EVENTS FIRST (BEFORE LOADING DEMO / EXTERNAL LIBS)
       // =========================================================================
       function bindAllEvents() {
-        // File upload & Drag-Drop
+        // File upload & Drag-and-Drop
         on('fileInput', 'change', (e) => {
           const f = e.target.files && e.target.files[0];
-          if (f) handleFile(f);
+          if (f) handleFileSelect(f);
           e.target.value = '';
         });
 
@@ -2536,39 +3401,24 @@
           dz.addEventListener('drop', (e) => {
             e.preventDefault();
             dz.classList.remove('dragover');
-            if (e.dataTransfer && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+            if (e.dataTransfer && e.dataTransfer.files[0]) handleFileSelect(e.dataTransfer.files[0]);
           });
         }
 
         // Demo & DEM buttons
-        on('btnDemoMountain', 'click', () => {
-          loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail', false);
-          showToast('Demo Trail 3D (Gunung Gede) dimuat', 'ok');
-        });
-        on('btnDemoJakarta', 'click', () => {
-          loadActivity(createJakartaRecoveryDemo(), 'Jakarta - Recovery', false);
-          showToast('Demo Jakarta (Flat) dimuat', 'ok');
-        });
-        on('btnFetchDEM', 'click', () => {
-          if (state.activity) enrichElevationFromDEM(state.activity);
-        });
+        on('btnDemoMountain', 'click', () => loadDemo('mountain'));
+        on('btnDemoJakarta', 'click', () => loadDemo('jakarta'));
+        on('btnFetchDEM', 'click', () => fetchDemElevation(state.activity));
 
-        // Title
+        // Title input
         on('inputTitle', 'input', (e) => {
           state.title = e.target.value;
-          renderOnce();
+          requestSingleRender();
         });
 
         // Playback controls
-        on('btnPlayPause', 'click', () => setPlaying(!state.isPlaying));
-        on('btnReset', 'click', () => {
-          setPlaying(false);
-          state.currentTime = 0;
-          state.snapArrow = true;
-          update3DCamera(0.016, true);
-          updatePlaybackUI();
-          renderOnce();
-        });
+        on('btnPlayPause', 'click', togglePlay);
+        on('btnReset', 'click', resetPlayback);
 
         on('timelineSlider', 'input', (e) => {
           if (!state.activity) return;
@@ -2576,19 +3426,19 @@
           state.snapArrow = true;
           update3DCamera(0.016, true);
           updatePlaybackUI();
-          renderOnce();
+          requestSingleRender();
         });
 
-        document.querySelectorAll('#speedBtnGroup .btn-chip').forEach(btn => {
+        document.querySelectorAll('#speedBtnGroup .btn-chip').forEach((btn) => {
           btn.addEventListener('click', () => {
             state.speedMultiplier = parseInt(btn.dataset.speed, 10);
-            document.querySelectorAll('#speedBtnGroup .btn-chip').forEach(b => b.classList.toggle('active', b === btn));
-            document.querySelectorAll('#durationBtnGroup .btn-chip').forEach(b => b.classList.remove('active'));
-            renderOnce();
+            document.querySelectorAll('#speedBtnGroup .btn-chip').forEach((b) => b.classList.toggle('active', b === btn));
+            document.querySelectorAll('#durationBtnGroup .btn-chip').forEach((b) => b.classList.remove('active'));
+            requestSingleRender();
           });
         });
 
-        document.querySelectorAll('#durationBtnGroup .btn-chip').forEach(btn => {
+        document.querySelectorAll('#durationBtnGroup .btn-chip').forEach((btn) => {
           btn.addEventListener('click', () => applyAutoFitDuration(parseInt(btn.dataset.dur, 10)));
         });
 
@@ -2597,50 +3447,19 @@
           state.mobileLightMode = e.target.checked;
           applyPreviewResolution();
           update3DCamera(0.016, true);
-          renderOnce();
+          requestSingleRender();
         });
 
-        // 2D / 3D Mode
-        on('btnMode2D', 'click', () => {
-          state.mapMode = '2d';
-          state.snapArrow = true;
-          updateMapModeUI();
-          renderOnce();
+        // Map Mode, Style & 3D Camera
+        on('btnMode2D', 'click', () => setMapMode('2d'));
+        on('btnMode3D', 'click', () => setMapMode('3d'));
+
+        document.querySelectorAll('#mapStyleBtnGroup .btn-chip').forEach((btn) => {
+          btn.addEventListener('click', () => setMapStyle(btn.dataset.style));
         });
 
-        on('btnMode3D', 'click', async () => {
-          state.mapMode = '3d';
-          state.snapArrow = true;
-          updateMapModeUI();
-          const ok = await ensureMapLibre3D();
-          if (ok) {
-            update3DCamera(0.016, true);
-            renderOnce();
-          }
-        });
-
-        // Map style & 3D controls
-        on('selectMapStyle', 'change', (e) => {
-          state.mapStyle = e.target.value;
-          if (map && state.mapReady) {
-            state.mapReady = false;
-            map.setStyle(buildMapLibreStyle(state.mapStyle));
-            map.once('style.load', () => {
-              state.mapReady = true;
-              map.setTerrain({ source: 'terrainDem', exaggeration: state.terrainExaggeration });
-              sync3DRouteFull();
-              lastGeoJsonIdx = -1;
-              update3DCamera(0.016, true);
-              renderOnce();
-            });
-          }
-          renderOnce();
-        });
-
-        on('selectCameraMode', 'change', (e) => {
-          state.cameraMode = e.target.value;
-          update3DCamera(0.016, true);
-          renderOnce();
+        document.querySelectorAll('#cameraModeBtnGroup .btn-chip').forEach((btn) => {
+          btn.addEventListener('click', () => setCameraMode(btn.dataset.cam));
         });
 
         on('sliderExaggeration', 'input', (e) => {
@@ -2648,7 +3467,7 @@
           const lbl = $('lblExaggeration');
           if (lbl) lbl.textContent = `${state.terrainExaggeration.toFixed(1)}x`;
           if (map && state.mapReady) map.setTerrain({ source: 'terrainDem', exaggeration: state.terrainExaggeration });
-          renderOnce();
+          requestSingleRender();
         });
 
         on('sliderPitch', 'input', (e) => {
@@ -2656,18 +3475,18 @@
           const lbl = $('lblPitch');
           if (lbl) lbl.textContent = `${state.cameraPitch}°`;
           update3DCamera(0.016, true);
-          renderOnce();
+          requestSingleRender();
         });
 
-        // IG / TikTok Layout
+        // IG / TikTok Safe Zone
         on('toggleSafeZoneLayout', 'change', (e) => {
           state.safeZoneLayout = e.target.checked;
-          renderOnce();
+          requestSingleRender();
         });
 
         on('toggleSafeZoneGuide', 'change', (e) => {
           state.showSafeZoneGuide = e.target.checked;
-          renderOnce();
+          requestSingleRender();
         });
 
         // Export controls
@@ -2678,25 +3497,34 @@
         });
 
         on('btnExportMP4', 'click', startExport);
-        on('btnCancelExport', 'click', () => { state.cancelExportFlag = true; });
+        on('btnCancelExport', 'click', cancelExport);
       }
 
       // =========================================================================
       // 12. BOOTSTRAP
       // =========================================================================
       function initApp() {
-        bindAllEvents();
-        const lightToggle = $('toggleLightMode');
-        if (lightToggle) lightToggle.checked = state.mobileLightMode;
-        const resSelect = $('selectExportRes');
-        if (resSelect) resSelect.value = state.exportResolution;
-        const resBadge = $('exportResBadge');
-        if (resBadge) resBadge.textContent = state.exportResolution === '720p' ? '720×1280 • 9:16' : '1080×1920 • 9:16';
+        try {
+          bindAllEvents();
+          const lightToggle = $('toggleLightMode');
+          if (lightToggle) lightToggle.checked = state.mobileLightMode;
+          const resSelect = $('selectExportRes');
+          if (resSelect) resSelect.value = state.exportResolution;
+          const resBadge = $('exportResBadge');
+          if (resBadge) resBadge.textContent = state.exportResolution === '720p' ? '720×1280 • 9:16' : '1080×1920 • 9:16';
 
-        updateMapModeUI();
-        applyPreviewResolution();
-        detectEncoder();
-        loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail', false);
+          updateMapModeUI();
+          applyPreviewResolution();
+          detectEncoder();
+          loadActivity(createMountainTrailDemo(), 'Gunung Gede Trail', false);
+        } catch (err) {
+          console.error('Init Error:', err);
+          const banner = $('errorBanner');
+          if (banner) {
+            banner.style.display = 'block';
+            banner.textContent = 'Gagal inisialisasi: ' + (err.message || err);
+          }
+        }
       }
 
       if (document.readyState === 'loading') {
